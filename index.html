@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ayubowan! — Learn Spoken & Script Sinhalese</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css?v=18" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button class="brand" data-nav="welcome" aria-label="Go to Home">
+          <span class="brand-emblem" aria-hidden="true">ආ</span>
+          <span class="brand-text">
+            <strong>Ayubowan</strong>
+            <small>සිංහල • Sinhala Studio</small>
+          </span>
+        </button>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <button class="nav-btn active" data-nav="welcome">Home</button>
+          <button class="nav-btn" data-nav="learn">Learn</button>
+          <button class="nav-btn" id="nav-slot-practice" data-nav="practice">Practice &amp; Quiz</button>
+          <button class="nav-btn" data-nav="script">Script Lab</button>
+          <button class="nav-btn" id="nav-slot-4" data-nav="videos">Lessons</button>
+          <button class="nav-btn" data-nav="culture">Culture</button>
+        </nav>
+
+        <div class="topbar-meta">
+          <div class="track-pill-switch hidden" role="group" aria-label="Learning track">
+            <button class="track-switch-btn" data-track="diaspora" title="Learn Sinhala - Sri Lanka's native language">
+              Learner
+            </button>
+            <button class="track-switch-btn" data-track="visitor" title="For visitors &amp; travelers to Sri Lanka">
+              Visitor
+            </button>
+          </div>
+
+          <div class="stats-pill" title="Your progress">
+            <span class="xp-badge"><span id="xp-count">0</span> Shells</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Display Preferences Bar -->
+    <div class="prefs-bar">
+      <div class="prefs-inner">
+        <div class="prefs-left">
+          <span class="prefs-label" id="active-track-banner">Learn Sinhala - The Beautiful Native Language of Sri Lanka!</span>
+        </div>
+        <div class="prefs-controls">
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggle-script" checked />
+            <span>Sinhala Script</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggle-phonetics" checked />
+            <span>Phonetics</span>
+          </label>
+          <button class="ghost-btn-sm" id="btn-pronunciation-guide" type="button">
+            Pronunciation Key
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content Viewport -->
+    <main id="main-content" class="main-content">
+      <!-- Views rendered dynamically by app.js -->
+    </main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <button class="mobile-nav-btn active" data-nav="welcome">
+        <span class="m-icon">🏠</span>
+        <span>Home</span>
+      </button>
+      <button class="mobile-nav-btn" data-nav="learn">
+        <span class="m-icon">📚</span>
+        <span>Learn</span>
+      </button>
+      <button class="mobile-nav-btn" id="mnav-slot-practice" data-nav="practice">
+        <span class="m-icon">🎮</span>
+        <span class="m-label">Games</span>
+      </button>
+      <button class="mobile-nav-btn" data-nav="script">
+        <span class="m-icon">අ</span>
+        <span>Script</span>
+      </button>
+      <button class="mobile-nav-btn" id="mnav-slot-4" data-nav="videos">
+        <span class="m-icon">🎬</span>
+        <span class="m-label">Lessons</span>
+      </button>
+      <button class="mobile-nav-btn" data-nav="culture">
+        <span class="m-icon">🪷</span>
+        <span>Culture</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Pronunciation Key Modal -->
+  <div id="pronunciation-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Sinhala Phonetics Key</h2>
+        <button class="icon-close" id="close-modal" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          Sinhala is mostly phonetic — every vowel length matters! Holding a vowel slightly longer can change the meaning of a word.
+        </p>
+        <div class="key-grid">
+          <div class="key-item"><code>a</code><span>Short "u" as in <em>cup</em> (e.g. <em>mama</em> = I)</span></div>
+          <div class="key-item"><code>ā</code><span>Long "aa" as in <em>father</em> (e.g. <em>ammā</em> = mom)</span></div>
+          <div class="key-item"><code>æ / ǣ</code><span>Flat "a" as in <em>cat</em> (short) or <em>bad</em> (long, e.g. <em>nǣ</em> = no)</span></div>
+          <div class="key-item"><code>i / ī</code><span>Short <em>sit</em> vs. long <em>machine</em> (e.g. <em>kīyada</em>)</span></div>
+          <div class="key-item"><code>u / ū</code><span>Short <em>put</em> vs. long <em>boot</em> (e.g. <em>istūtiyi</em>)</span></div>
+          <div class="key-item"><code>e / ē</code><span>Short <em>met</em> vs. long <em>say</em> (without glide)</span></div>
+          <div class="key-item"><code>o / ō</code><span>Short <em>hot</em> vs. long <em>more</em> (e.g. <em>ōnē</em> = want)</span></div>
+          <div class="key-item"><code>th / dh</code><span>Soft dental sounds: tongue touches upper teeth (like <em>think</em> / <em>this</em>, not hard English t/d)</span></div>
+          <div class="key-item"><code>t / d</code><span>Retroflex: tongue curls slightly back toward roof of mouth</span></div>
+        </div>
+        <p class="modal-tip">
+          <strong>Tip on Audio:</strong> Click <em>Listen</em> on any card to hear your device's Sinhala voice (if installed) or step through the syllable-by-syllable cadence guide at normal or slow speed.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js?v=21"></script>
+</body>
+</html>

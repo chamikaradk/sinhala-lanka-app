@@ -1,0 +1,62 @@
+[
+  {
+    "rank": 1,
+    "name": "Little Gecko",
+    "minXP": 0,
+    "icon": "01-little-gecko.png"
+  },
+  {
+    "rank": 2,
+    "name": "Bright Butterfly",
+    "minXP": 100,
+    "icon": "02-bright-butterfly.png"
+  },
+  {
+    "rank": 3,
+    "name": "Curious Squirrel",
+    "minXP": 200,
+    "icon": "03-curious-squirrel.png"
+  },
+  {
+    "rank": 4,
+    "name": "Chatty Parakeet",
+    "minXP": 300,
+    "icon": "04-chatty-parakeet.png"
+  },
+  {
+    "rank": 5,
+    "name": "Clever Monkey",
+    "minXP": 400,
+    "icon": "05-clever-monkey.png"
+  },
+  {
+    "rank": 6,
+    "name": "Wise Owl",
+    "minXP": 500,
+    "icon": "06-wise-owl.png"
+  },
+  {
+    "rank": 7,
+    "name": "Proud Peacock",
+    "minXP": 600,
+    "icon": "07-proud-peacock.png"
+  },
+  {
+    "rank": 8,
+    "name": "Mighty Elephant",
+    "minXP": 700,
+    "icon": "08-mighty-elephant.png"
+  },
+  {
+    "rank": 9,
+    "name": "Lightning Leopard",
+    "minXP": 800,
+    "icon": "09-lightning-leopard.png"
+  },
+  {
+    "rank": 10,
+    "name": "Royal Lion",
+    "minXP": 900,
+    "icon": "10-royal-lion.png"
+  }
+]
