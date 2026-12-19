@@ -200,47 +200,47 @@ body{margin:0;background:#f5f4ec}
   .slp-board-title{max-width:50%;font-size:11px}
   .slp-board-btn{padding:6px 8px;font-size:11px}
   .slp-board{height:clamp(465px,66dvh,590px);min-height:465px;justify-content:flex-start;padding:10px 6px}
-  #slp-map{height:calc(100% - 10px);width:auto;max-width:78%;margin-left:clamp(14px,7.5vw,52px)}
+  #slp-map{height:calc(100% - 10px);width:auto;max-width:74%;margin-left:clamp(14px,6vw,44px)}
   .slp-compass{top:10px;left:10px;transform:scale(.76);transform-origin:top left;opacity:.65}
   .slp-sea-name{right:8px;bottom:14px;font-size:9px;opacity:.38}
   .slp-board-footer{min-height:40px;padding:7px 10px}
   .slp-micro{display:none}
   .slp-tray{
     position:absolute;
-    top:48px;
-    right:8px;
-    width:clamp(112px,31vw,144px);
-    height:clamp(225px,44%,295px);
+    top:44px;
+    right:6px;
+    width:clamp(102px,23vw,126px);
+    height:clamp(178px,34%,228px);
     z-index:16;
     background:rgba(10,46,62,0.82);
     backdrop-filter:blur(8px);
     -webkit-backdrop-filter:blur(8px);
     border:1.5px solid rgba(229,184,92,0.52);
-    border-radius:14px;
-    box-shadow:0 10px 26px rgba(3,20,30,0.48);
+    border-radius:12px;
+    box-shadow:0 8px 22px rgba(3,20,30,0.44);
     color:#f6f1df;
   }
-  .slp-tray-heading{padding:6px 7px;gap:4px;border-bottom:1px solid rgba(229,184,92,0.22);background:rgba(7,35,48,0.55)}
+  .slp-tray-heading{padding:5px 6px;gap:4px;border-bottom:1px solid rgba(229,184,92,0.22);background:rgba(7,35,48,0.55)}
   .slp-tray-heading>div{min-width:0;flex:1}
-  .slp-tray-heading h2{font-size:11px;line-height:1.12;color:#fce4a6;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .slp-tray-heading p{margin:1px 0 0;font-size:9.5px;color:#cde0dc}
-  .slp-icon-btn{width:24px;height:24px;border-radius:7px;font-size:14px!important;background:rgba(255,255,255,0.12);border-color:rgba(229,184,92,0.35);color:#fef3c7;flex:none;display:grid;place-items:center;padding:0}
+  .slp-tray-heading h2{font-size:10.5px;line-height:1.12;color:#fce4a6;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .slp-tray-heading p{margin:1px 0 0;font-size:9px;color:#cde0dc}
+  .slp-icon-btn{width:22px;height:22px;border-radius:6px;font-size:13px!important;background:rgba(255,255,255,0.12);border-color:rgba(229,184,92,0.35);color:#fef3c7;flex:none;display:grid;place-items:center;padding:0}
   .slp-selected,.slp-search-wrap,.slp-tray-bottom{display:none}
   .slp-grid{
-    padding:6px 5px 8px;
-    gap:6px;
+    padding:5px 4px 6px;
+    gap:5px;
     overscroll-behavior:contain;
     -webkit-overflow-scrolling:touch;
     scrollbar-color:rgba(229,184,92,0.6) transparent;
   }
   .slp-piece{
     height:auto;
-    min-height:74px;
-    padding:4px 4px 5px;
-    gap:2px;
-    border-radius:9px;
+    min-height:58px;
+    padding:3px 3px 4px;
+    gap:1px;
+    border-radius:8px;
     background:linear-gradient(165deg,rgba(255,253,245,0.95),rgba(239,243,230,0.9));
-    border:1.5px solid rgba(229,184,92,0.45);
+    border:1px solid rgba(229,184,92,0.48);
     color:#163d35;
     touch-action:pan-y;
   }
@@ -249,9 +249,9 @@ body{margin:0;background:#f5f4ec}
     border-color:#f59e0b;
     box-shadow:0 0 0 2px rgba(245,158,11,0.45);
   }
-  .slp-piece-art{height:44px;flex:none;touch-action:pan-y}
-  .slp-piece strong{font-size:10.5px;line-height:1.12;color:#143930}
-  .slp-piece small{font-size:9px;line-height:1.15;color:#4a6154}
+  .slp-piece-art{height:32px;flex:none;touch-action:pan-y}
+  .slp-piece strong{font-size:9.5px;line-height:1.1;color:#143930}
+  .slp-piece small{font-size:8.2px;line-height:1.12;color:#4a6154}
   .slp-empty{color:#e6f0ec;font-size:11px;padding:18px 6px}
   .slp-drag-ghost{width:96px;height:96px}
   .slp-reference-dialog{
@@ -310,9 +310,28 @@ body{margin:0;background:#f5f4ec}
 
 /* Touch devices support vertical tray scrolling + touch drag-out onto the map. */
 @media(max-width:760px){
-  .slp-tray-heading{padding:6px 8px;gap:4px}
-  .slp-tray-heading h2{font-size:12px;line-height:1.15;font-family:"Segoe UI",system-ui,sans-serif;font-weight:800}
+  .slp-tray-heading{padding:5px 6px;gap:3px}
+  .slp-tray-heading h2{font-size:10.5px;line-height:1.12;font-family:"Segoe UI",system-ui,sans-serif;font-weight:800}
   .slp-selected,.slp-search-wrap,.slp-tray-bottom{display:none}
+}
+@media(max-width:540px){
+  #slp-map{max-width:72%;margin-left:4px}
+  .slp-tray{
+    top:42px;
+    right:5px;
+    width:clamp(84px,24vw,98px);
+    height:clamp(146px,30%,182px);
+    border-radius:11px;
+  }
+  .slp-tray-heading{padding:4px 5px;gap:2px}
+  .slp-tray-heading h2{font-size:9.5px}
+  .slp-tray-heading p{font-size:8px}
+  .slp-icon-btn{width:19px;height:19px;font-size:11px!important}
+  .slp-grid{padding:4px 3px 5px;gap:4px}
+  .slp-piece{min-height:50px;padding:3px 2px}
+  .slp-piece-art{height:26px}
+  .slp-piece strong{font-size:8.8px}
+  .slp-piece small{font-size:7.6px}
 }
 .slp-dragging-touch,.slp-dragging-touch .slp-grid,.slp-dragging-touch .slp-piece,.slp-dragging-touch .slp-board{touch-action:none!important}
 .slp-dragging-touch .slp-grid{overflow:hidden!important}
