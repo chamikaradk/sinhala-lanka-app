@@ -93,6 +93,10 @@ const SINGLE_LETTER_HINTS = {
   'ඕ': 'oh',
   'ක': 'kah',
   'ග': 'gah',
+  'ජ': 'jah',
+  'ට': 'tah',
+  'ඩ': 'dah',
+  'ණ': 'nah',
   'ත': 'thah',
   'ද': 'dhah',
   'න': 'nah',
@@ -105,7 +109,8 @@ const SINGLE_LETTER_HINTS = {
   'ව': 'wah',
   'ස': 'sah',
   'සී': 'see',
-  'හ': 'hah'
+  'හ': 'hah',
+  'ළ': 'lah'
 };
 
 /**
@@ -531,4 +536,86 @@ export function playPaperClearSound() {
   gain.connect(ctx.destination);
   src.start(now);
   src.stop(now + 0.36);
+}
+
+// ==================== IMMERSIVE GAME SOUND EFFECTS ====================
+
+export function playGameCatchTone(combo = 1) {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const baseFreq = 480 + Math.min(combo, 6) * 55;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(baseFreq, now);
+  osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.14);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(0.15, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.24);
+}
+
+export function playGameBumpTone() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(220, now);
+  osc.frequency.exponentialRampToValueAtTime(125, now + 0.16);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.2);
+}
+
+export function playTrainWhistle() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // Classic warm dual-tone Ceylon train horn
+  for (const freq of [523.25, 659.25]) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.setValueAtTime(freq * 1.015, now + 0.15);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.08, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.065, now + 0.34);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.58);
+  }
+}
+
+export function playDiscoveryChime() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const notes = [440, 554.37, 659.25, 880];
+  const now = ctx.currentTime;
+  notes.forEach((freq, idx) => {
+    const t = now + idx * 0.085;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.exponentialRampToValueAtTime(0.13, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.34);
+  });
 }

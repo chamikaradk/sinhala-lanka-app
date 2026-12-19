@@ -1,0 +1,62 @@
+[
+  {
+    "rank": 1,
+    "name": "Compass Scout",
+    "minXP": 0,
+    "icon": "01-compass.png"
+  },
+  {
+    "rank": 2,
+    "name": "Map Reader",
+    "minXP": 100,
+    "icon": "02-trail-map.png"
+  },
+  {
+    "rank": 3,
+    "name": "Trail Trekker",
+    "minXP": 200,
+    "icon": "03-hiking-boots.png"
+  },
+  {
+    "rank": 4,
+    "name": "Lantern Keeper",
+    "minXP": 300,
+    "icon": "04-lantern.png"
+  },
+  {
+    "rank": 5,
+    "name": "Jungle Lookout",
+    "minXP": 400,
+    "icon": "05-binoculars.png"
+  },
+  {
+    "rank": 6,
+    "name": "Expedition Ranger",
+    "minXP": 500,
+    "icon": "06-backpack.png"
+  },
+  {
+    "rank": 7,
+    "name": "Summit Seeker",
+    "minXP": 600,
+    "icon": "07-mountain-peak.png"
+  },
+  {
+    "rank": 8,
+    "name": "Heritage Pathfinder",
+    "minXP": 700,
+    "icon": "08-ancient-ruins.png"
+  },
+  {
+    "rank": 9,
+    "name": "Expedition Captain",
+    "minXP": 800,
+    "icon": "09-expedition-flag.png"
+  },
+  {
+    "rank": 10,
+    "name": "Master Explorer",
+    "minXP": 900,
+    "icon": "10-explorer-crest.png"
+  }
+]

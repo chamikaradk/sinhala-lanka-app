@@ -1934,6 +1934,16 @@ canvas#script-canvas {
   color: #fef3c7;
 }
 
+.explorer-emblem-icon,
+.explorer-mini-badge {
+  padding: 3px;
+}
+
+.explorer-emblem-icon img,
+.explorer-mini-badge img {
+  transform: scale(1.04);
+}
+
 @media (max-width: 860px) {
   .teacher-banner-grid {
     grid-template-columns: 1fr;
@@ -2734,11 +2744,31 @@ canvas#script-canvas {
   font-size: 14px;
 }
 
+.sand-alphabet-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.sand-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sand-group-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
 .sand-letter-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 18px;
+  gap: 7px;
 }
 
 .sand-letter-btn {
@@ -3270,5 +3300,538 @@ canvas#script-canvas {
     font-size: 28px;
     padding: 8px 12px;
     min-width: 80px;
+  }
+}
+
+/* ==================== IMMERSIVE WORD GAMES (5-10 & 11-16) ==================== */
+
+.games-tier-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.games-tier-bar h2 {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  margin: 0 0 4px;
+}
+
+.games-tier-bar p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.games-tier-switch {
+  display: inline-flex;
+  background: var(--surface-warm);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.games-tier-btn {
+  border: none;
+  background: transparent;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.games-tier-btn.active {
+  background: var(--emerald);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Game 1 (5-10): River Raft Word Catch */
+.river-game-shell {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.river-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.river-word-prompt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.river-art-mini {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+}
+
+.river-art-mini svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.river-prompt-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--emerald);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.river-prompt-title {
+  font-size: 20px;
+  color: var(--ink);
+  margin: 2px 0 6px;
+}
+
+.river-prompt-ph {
+  color: var(--emerald);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.river-slots {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.river-slot {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 2px dashed var(--border-strong);
+  background: var(--bg);
+  display: inline-grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.river-slot.next {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.river-slot.caught {
+  border-style: solid;
+  border-color: #16a34a;
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.river-hud-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.river-stat-chip {
+  font-size: 13px;
+  background: var(--saffron-light);
+  border: 1px solid #f0d090;
+  color: #78350f;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.river-canvas-frame {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 3px solid #0f5132;
+  background: #0c4a6e;
+  box-shadow: 0 14px 28px rgba(12, 74, 110, 0.22);
+}
+
+#river-raft-canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 720 / 390;
+  display: block;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.river-controls-hint {
+  background: #0b3b24;
+  color: #fef3c7;
+  text-align: center;
+  font-size: 12.5px;
+  padding: 8px 12px;
+}
+
+/* Game 2 (11-16): Island Expedition Map */
+.explorer-map-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.explorer-map-panel,
+.explorer-journal-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.explorer-map-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.exp-badge {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0c4a6e;
+  background: #e0f2fe;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+
+.explorer-map-top h3 {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  margin: 0;
+}
+
+.exp-progress-pill {
+  font-size: 12.5px;
+  font-weight: 700;
+  background: var(--emerald-light);
+  color: var(--emerald);
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.srilanka-map-wrap {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid #0c4a6e;
+  box-shadow: 0 12px 26px rgba(12, 74, 110, 0.2);
+}
+
+.srilanka-map-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.map-pin-group {
+  cursor: pointer;
+}
+
+.map-pin-group:hover circle {
+  filter: brightness(1.08);
+}
+
+@keyframes expPinPulse {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+
+.pin-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: expPinPulse 1.8s ease-in-out infinite;
+}
+
+.exp-region-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.exp-region-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.exp-region-btn small {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.exp-region-btn.active {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #fff;
+}
+
+.exp-region-btn.active small {
+  color: #fde68a;
+}
+
+.exp-region-btn.done:not(.active) {
+  border-color: #22c55e;
+  background: #f0fdf4;
+}
+
+.exp-panorama-frame {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.exp-panorama-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.exp-panorama-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.82) 100%);
+  color: #fff;
+}
+
+.exp-region-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #fde68a;
+}
+
+.exp-panorama-overlay h4 {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  margin: 2px 0 0;
+}
+
+.exp-journal-intro {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+
+.exp-disc-tabs {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.exp-disc-tab {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.exp-disc-tab.active {
+  background: #312e81;
+  border-color: #312e81;
+  color: #fff;
+}
+
+.exp-disc-tab.done:not(.active) {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.exp-clue-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.exp-clue-text {
+  margin: 8px 0 10px;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.exp-dropzone {
+  justify-content: center;
+  min-height: 76px;
+  background: #fff;
+}
+
+.exp-tile {
+  min-width: 58px;
+  height: 58px;
+  padding: 0 12px;
+  font-size: 24px;
+}
+
+/* Game 3 (11-16): Ceylon Express Word Trail */
+.train-game-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.train-passport-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.train-stop-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s;
+}
+
+.train-stop-pill:hover {
+  transform: translateY(-1px);
+  border-color: #1d4ed8;
+}
+
+.train-stop-pill.active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
+}
+
+.train-stop-pill.done:not(.active) {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.train-viewport-frame {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 3px solid #1e3a5f;
+  box-shadow: 0 16px 32px rgba(30, 58, 95, 0.22);
+}
+
+#ceylon-train-canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 720 / 280;
+  display: block;
+}
+
+.train-station-overlay {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.train-station-badge,
+.train-passport-count {
+  background: rgba(15, 23, 42, 0.74);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.train-passport-count {
+  color: #fde68a;
+}
+
+.train-puzzle-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.train-clue-text {
+  margin: 6px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.train-carriage-tile {
+  min-width: 60px;
+  height: 58px;
+  padding: 0 14px;
+  font-size: 24px;
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+}
+
+@media (max-width: 900px) {
+  .explorer-map-layout {
+    grid-template-columns: 1fr;
   }
 }

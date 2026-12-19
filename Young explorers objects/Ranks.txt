@@ -1,0 +1,10 @@
+Rank 1 - Compass Scout
+Rank 2 - Map Reader
+Rank 3 - Trail Trekker
+Rank 4 - Lantern Keeper
+Rank 5 - Jungle Lookout
+Rank 6 - Expedition Ranger
+Rank 7 - Summit Seeker
+Rank 8 - Heritage Pathfinder
+Rank 9 - Expedition Captain
+Rank 10 - Master Explorer

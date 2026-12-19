@@ -30,6 +30,22 @@ export const KIDS_RANKS = [
   { level: 10, id: 'lion', title: 'Royal Lion', minShells: 900, icon: '10-royal-lion.png' }
 ];
 
+// 10 Young Explorers (Ages 11-16) Ranks from Young explorers objects/ranks.json
+export const EXPLORER_RANK_ICON_BASE = 'Young%20explorers%20objects/';
+
+export const EXPLORER_RANKS = [
+  { level: 1, id: 'compass-scout', title: 'Compass Scout', minShells: 0, icon: '01-compass.png' },
+  { level: 2, id: 'map-reader', title: 'Map Reader', minShells: 100, icon: '02-trail-map.png' },
+  { level: 3, id: 'trail-trekker', title: 'Trail Trekker', minShells: 200, icon: '03-hiking-boots.png' },
+  { level: 4, id: 'lantern-keeper', title: 'Lantern Keeper', minShells: 300, icon: '04-lantern.png' },
+  { level: 5, id: 'jungle-lookout', title: 'Jungle Lookout', minShells: 400, icon: '05-binoculars.png' },
+  { level: 6, id: 'expedition-ranger', title: 'Expedition Ranger', minShells: 500, icon: '06-backpack.png' },
+  { level: 7, id: 'summit-seeker', title: 'Summit Seeker', minShells: 600, icon: '07-mountain-peak.png' },
+  { level: 8, id: 'heritage-pathfinder', title: 'Heritage Pathfinder', minShells: 700, icon: '08-ancient-ruins.png' },
+  { level: 9, id: 'expedition-captain', title: 'Expedition Captain', minShells: 800, icon: '09-expedition-flag.png' },
+  { level: 10, id: 'master-explorer', title: 'Master Explorer', minShells: 900, icon: '10-explorer-crest.png' }
+];
+
 export const AGE_GROUPS = [
   {
     id: '5-10',
@@ -44,14 +60,14 @@ export const AGE_GROUPS = [
     label: 'Ages 11–16',
     badge: 'Placeholder + Video Library',
     sinhalaTitle: 'ගවේෂකයෝ (Young Explorers)',
-    subtitle: 'Step-up your Sinhala with heritage mastery.',
+    subtitle: 'Step-up your Sinhala with expedition Sri Lanka!',
     pedagogy: 'Balanced Play & Study: Sinhala reading skills, island history quizzes & Teacher Padmini videos.'
   },
   {
     id: '17+',
     label: 'Ages 17+ / Advanced',
     badge: "Teacher Padmini's Video Library",
-    sinhalaTitle: 'ප්‍රවීණ (Sinhala Mastery)',
+    sinhalaTitle: 'ප්‍රවීණ (Sinhala Mastery Academy)',
     subtitle: 'Dedicated video course library from Sinhalese teacher Padmini for deep fluency & culture.',
     pedagogy: 'Guided Video Curriculum: spoken vs. written Sinhala, literature, chronicles & heritage discussions.'
   }
@@ -567,27 +583,43 @@ export const KIDS_WORD_PUZZLES = [
   }
 ];
 
-// Traditional වැලිපිල්ල (Wælipilla) Sand Tray Letters for Ages 5-10
+// Traditional වැලිපිල්ල (Wælipilla) Sand Tray Letters — Simple Sinhala Alphabet (31 letters: 12 Vowels + 19 Consonants)
 // Each letter includes a techniqueTip slot ready for detailed stroke-by-stroke instructions.
 export const SAND_TRAY_LETTERS = [
-  { letter: 'අ', sound: 'a', example: 'අලියා (Elephant)', techniqueTip: 'Trace smoothly along the curved guide in the sand.' },
-  { letter: 'ආ', sound: 'ā', example: 'ආයුබෝවන් (Hello)', techniqueTip: 'Trace අ first, then curve the extra tail on the right.' },
-  { letter: 'ඉ', sound: 'i', example: 'ඉර (Sun)', techniqueTip: 'Follow the gentle swirling waves carefully in the sand.' },
-  { letter: 'උ', sound: 'u', example: 'උයන (Garden)', techniqueTip: 'Start with a smooth curve and sweep gently around.' },
-  { letter: 'ර', sound: 'ra', example: 'රට (Country)', techniqueTip: 'A single smooth teardrop loop — great first sand letter!' },
-  { letter: 'ග', sound: 'ga', example: 'ගහ (Tree)', techniqueTip: 'Trace one smooth arch, like a hill in Sri Lanka.' },
-  { letter: 'ත', sound: 'tha', example: 'තේ (Tea)', techniqueTip: 'Trace smoothly around the rounded crown.' },
-  { letter: 'න', sound: 'na', example: 'නෙළුම් (Lotus)', techniqueTip: 'Curve softly up, over, and curl neatly underneath.' },
-  { letter: 'ම', sound: 'ma', example: 'මල (Flower)', techniqueTip: 'Swirl around smoothly like a curled seashell.' },
-  { letter: 'ල', sound: 'la', example: 'ලංකා (Sri Lanka)', techniqueTip: 'Begin in the center and loop smoothly outward.' },
-  { letter: 'ක', sound: 'ka', example: 'කොඩිය (Flag)', techniqueTip: 'Trace the rounded twin arches and finish with the curl.' },
-  { letter: 'ප', sound: 'pa', example: 'පහන (Oil Lamp)', techniqueTip: 'Trace the wide open bowl with a gentle flick.' },
-  { letter: 'බ', sound: 'ba', example: 'බෙරය (Drum)', techniqueTip: 'Follow the double rounded curves in one steady motion.' },
-  { letter: 'ද', sound: 'dha', example: 'දාගැබ (Stupa)', techniqueTip: 'Curve smoothly downward and tuck the tail inside.' },
-  { letter: 'ව', sound: 'wa', example: 'වතුර (Water)', techniqueTip: 'A graceful curved loop flowing smoothly to the right.' },
-  { letter: 'ස', sound: 'sa', example: 'සිංහයා (Lion)', techniqueTip: 'Follow the twin graceful curls steadily across the sand.' },
-  { letter: 'හ', sound: 'ha', example: 'හඳ (Moon)', techniqueTip: 'Start on the left and swing smoothly around the top arch.' },
-  { letter: 'ය', sound: 'ya', example: 'යහළුවා (Friend)', techniqueTip: 'Trace the two cozy dips side by side in the sand.' }
+  // 12 Vowels (ස්වර)
+  { letter: 'අ', group: 'vowel', sound: 'a', example: 'අලියා (Elephant)', techniqueTip: 'Trace smoothly along the curved guide in the sand.' },
+  { letter: 'ආ', group: 'vowel', sound: 'ā', example: 'ආයුබෝවන් (Hello)', techniqueTip: 'Trace අ first, then curve the long tail on the right.' },
+  { letter: 'ඇ', group: 'vowel', sound: 'æ', example: 'ඇස (Eye)', techniqueTip: 'Trace අ and add the rounded side loop cleanly.' },
+  { letter: 'ඈ', group: 'vowel', sound: 'ǣ', example: 'ඈත (Far away)', techniqueTip: 'Trace ඇ and sweep the extended curve smoothly.' },
+  { letter: 'ඉ', group: 'vowel', sound: 'i', example: 'ඉර (Sun)', techniqueTip: 'Follow the gentle swirling waves carefully in the sand.' },
+  { letter: 'ඊ', group: 'vowel', sound: 'ī', example: 'ඊතලය (Arrow)', techniqueTip: 'Trace the curved crown and neat lower loop.' },
+  { letter: 'උ', group: 'vowel', sound: 'u', example: 'උයන (Garden)', techniqueTip: 'Start with a smooth curve and sweep gently around.' },
+  { letter: 'ඌ', group: 'vowel', sound: 'ū', example: 'ඌරා (Boar)', techniqueTip: 'Trace උ first, then add the graceful tail curve.' },
+  { letter: 'එ', group: 'vowel', sound: 'e', example: 'එළුවා (Goat)', techniqueTip: 'Follow the smooth rounded bowl and top curl.' },
+  { letter: 'ඒ', group: 'vowel', sound: 'ē', example: 'ඒක (That one)', techniqueTip: 'Trace එ and finish with the rising upper flag.' },
+  { letter: 'ඔ', group: 'vowel', sound: 'o', example: 'ඔරුව (Canoe)', techniqueTip: 'Trace the cozy double-loop curl evenly in the sand.' },
+  { letter: 'ඕ', group: 'vowel', sound: 'ō', example: 'ඕලු (Water Lily)', techniqueTip: 'Trace ඔ and curve the long accent gently at the top.' },
+
+  // 19 Consonants (ව්‍යංජන)
+  { letter: 'ක', group: 'consonant', sound: 'ka', example: 'කොඩිය (Flag)', techniqueTip: 'Trace the rounded twin arches and finish with the curl.' },
+  { letter: 'ග', group: 'consonant', sound: 'ga', example: 'ගහ (Tree)', techniqueTip: 'Trace one smooth arch, like a hill in Sri Lanka.' },
+  { letter: 'ජ', group: 'consonant', sound: 'ja', example: 'ජලය (Water)', techniqueTip: 'Follow the upper curl and sweep smoothly into the base.' },
+  { letter: 'ට', group: 'consonant', sound: 'ta', example: 'ටිකට් (Ticket)', techniqueTip: 'Trace a neat round curve like a smiling crescent.' },
+  { letter: 'ඩ', group: 'consonant', sound: 'da', example: 'ඩොල්ෆින් (Dolphin)', techniqueTip: 'Trace the twin rounded bumps in one steady motion.' },
+  { letter: 'ණ', group: 'consonant', sound: 'ṇa', example: 'මොණරා (Peacock)', techniqueTip: 'Follow the graceful double arches and curled tail.' },
+  { letter: 'ත', group: 'consonant', sound: 'tha', example: 'තේ (Tea)', techniqueTip: 'Trace smoothly around the rounded crown.' },
+  { letter: 'ද', group: 'consonant', sound: 'dha', example: 'දාගැබ (Stupa)', techniqueTip: 'Curve smoothly downward and tuck the tail inside.' },
+  { letter: 'න', group: 'consonant', sound: 'na', example: 'නෙළුම් (Lotus)', techniqueTip: 'Curve softly up, over, and curl neatly underneath.' },
+  { letter: 'ප', group: 'consonant', sound: 'pa', example: 'පහන (Oil Lamp)', techniqueTip: 'Trace the wide open bowl with a gentle flick.' },
+  { letter: 'බ', group: 'consonant', sound: 'ba', example: 'බෙරය (Drum)', techniqueTip: 'Follow the double rounded curves in one steady motion.' },
+  { letter: 'ම', group: 'consonant', sound: 'ma', example: 'මල (Flower)', techniqueTip: 'Swirl around smoothly like a curled seashell.' },
+  { letter: 'ය', group: 'consonant', sound: 'ya', example: 'යහළුවා (Friend)', techniqueTip: 'Trace the two cozy dips side by side in the sand.' },
+  { letter: 'ර', group: 'consonant', sound: 'ra', example: 'රට (Country)', techniqueTip: 'A single smooth teardrop loop — great first sand letter!' },
+  { letter: 'ල', group: 'consonant', sound: 'la', example: 'ලංකා (Sri Lanka)', techniqueTip: 'Begin in the center and loop smoothly outward.' },
+  { letter: 'ව', group: 'consonant', sound: 'wa', example: 'වතුර (Water)', techniqueTip: 'A graceful curved loop flowing smoothly to the right.' },
+  { letter: 'ස', group: 'consonant', sound: 'sa', example: 'සිංහයා (Lion)', techniqueTip: 'Follow the twin graceful curls steadily across the sand.' },
+  { letter: 'හ', group: 'consonant', sound: 'ha', example: 'හඳ (Moon)', techniqueTip: 'Start on the left and swing smoothly around the top arch.' },
+  { letter: 'ළ', group: 'consonant', sound: 'ḷa', example: 'ළමයා (Child)', techniqueTip: 'Trace the rounded body and sweep neatly around the bottom curl.' }
 ];
 
 // 5 Fountain Ink Pen Colors for Ruled Paper (රූල් කොළය)
@@ -713,6 +745,394 @@ export const RULED_PAPER_WORDS = [
       { char: 'තු', colorId: 'blue' },
       { char: 'ර', colorId: 'purple' }
     ]
+  }
+];
+
+// ==================== GAME 1 (AGES 5-10): RIVER RAFT WORD CATCH ====================
+export const KIDS_RIVER_WORDS = [
+  { id: 'rv-ira', word: 'ඉර', letters: ['ඉ', 'ර'], distractors: ['ග', 'ම', 'ල'], phonetic: 'I-ra', meaning: 'Sun', emoji: '☀️', art: 'ira' },
+  { id: 'rv-gaha', word: 'ගහ', letters: ['ග', 'හ'], distractors: ['ප', 'න', 'ර'], phonetic: 'Ga-ha', meaning: 'Tree', emoji: '🌴', art: 'gaha' },
+  { id: 'rv-amba', word: 'අඹ', letters: ['අ', 'ඹ'], distractors: ['ස', 'ත', 'ල'], phonetic: 'Am-ba', meaning: 'Mango', emoji: '🥭', art: 'amba' },
+  { id: 'rv-mala', word: 'මල', letters: ['ම', 'ල'], distractors: ['ග', 'හ', 'ප'], phonetic: 'Ma-la', meaning: 'Flower', emoji: '🪷', art: 'nelum' },
+  { id: 'rv-pahana', word: 'පහන', letters: ['ප', 'හ', 'න'], distractors: ['ර', 'ග', 'ල'], phonetic: 'Pa-ha-na', meaning: 'Oil Lamp', emoji: '🪔', art: 'pahana' },
+  { id: 'rv-lanka', word: 'ලංකා', letters: ['ලං', 'කා'], distractors: ['ම', 'ග', 'ත'], phonetic: 'Lan-kā', meaning: 'Sri Lanka', emoji: '🇱🇰', art: 'lanka' },
+  { id: 'rv-kodiya', word: 'කොඩිය', letters: ['කො', 'ඩි', 'ය'], distractors: ['ල', 'ප', 'ම'], phonetic: 'Ko-di-ya', meaning: 'Flag', emoji: '🚩', art: 'kodiya' },
+  { id: 'rv-beraya', word: 'බෙරය', letters: ['බෙ', 'ර', 'ය'], distractors: ['හ', 'ග', 'න'], phonetic: 'Be-ra-ya', meaning: 'Drum', emoji: '🥁', art: 'beraya' }
+];
+
+// ==================== GAME 2 (AGES 11-16): ISLAND EXPEDITION MAP ====================
+export const EXPLORER_MAP_LANDMARKS = [
+  {
+    id: 'exp-anuradhapura',
+    name: 'Anuradhapura',
+    sinhalaName: 'අනුරාධපුරය',
+    region: 'North Central Kingdom',
+    icon: '🏛️',
+    mapX: 356,
+    mapY: 162,
+    sceneTheme: 'stupa',
+    intro:
+      'Step into Sri Lanka’s first ancient capital, where snowy-white stupas rise beside shimmering man-made lakes built over 2,000 years ago.',
+    discoveries: [
+      {
+        id: 'd-wewa',
+        clue: 'Ancient kings engineered giant man-made reservoirs to irrigate rice fields across the dry zone.',
+        english: 'Ancient Lake / Reservoir',
+        word: 'වැව',
+        phonetic: 'Wæ-wa',
+        tiles: ['වැ', 'ව'],
+        distractors: ['ග', 'ම', 'ර'],
+        fact: 'Sri Lanka’s ancient “wewa” cascade systems are recognized as one of the world’s earliest sustainable water networks.'
+      },
+      {
+        id: 'd-dagaba',
+        clue: 'A towering bell-shaped sacred brick dome glowing white under the morning sun.',
+        english: 'Stupa / Pagoda',
+        word: 'දාගැබ',
+        phonetic: 'Dā-gæ-ba',
+        tiles: ['දා', 'ගැ', 'බ'],
+        distractors: ['ප', 'න', 'ල'],
+        fact: 'Ruwanwelisaya Dāgæba stands over 100 meters tall and was built by King Dutugemunu around 140 BCE.'
+      },
+      {
+        id: 'd-nelum',
+        clue: 'Sri Lanka’s national flower blooming across the tranquil ponds of the sacred city.',
+        english: 'Lotus Flower',
+        word: 'නෙළුම්',
+        phonetic: 'Ne-lum',
+        tiles: ['නෙ', 'ළුම්'],
+        distractors: ['ක', 'ත', 'ස'],
+        fact: 'Carved lotus motifs adorn ancient moonstones (Sandakada Pahana) at temple entrances.'
+      }
+    ]
+  },
+  {
+    id: 'exp-sigiriya',
+    name: 'Sigiriya Lion Rock',
+    sinhalaName: 'සීගිරිය',
+    region: 'Cultural Triangle',
+    icon: '🦁',
+    mapX: 392,
+    mapY: 215,
+    sceneTheme: 'sigiriya',
+    intro:
+      'Climb between colossal stone lion paws up a 200-meter volcanic monolith to King Kashyapa’s sky palace and Mirror Wall.',
+    discoveries: [
+      {
+        id: 'd-parwathaya',
+        clue: 'The towering granite rock fortress rising dramatically above the emerald jungle canopy.',
+        english: 'Rock / Mountain',
+        word: 'පර්වතය',
+        phonetic: 'Par-wa-tha-ya',
+        tiles: ['පර්', 'ව', 'ත', 'ය'],
+        distractors: ['ම', 'ග', 'ල'],
+        fact: 'Sigiriya is actually the hardened magma plug of an extinct ancient volcano.'
+      },
+      {
+        id: 'd-chithra',
+        clue: 'Vivid 5th-century frescoes painted in natural mineral pigments high on the sheltered rock cliff.',
+        english: 'Painting / Fresco',
+        word: 'චිත්‍ර',
+        phonetic: 'Chi-thra',
+        tiles: ['චි', 'ත්‍ර'],
+        distractors: ['බ', 'න', 'ක'],
+        fact: 'Visitors over a thousand years ago wrote Sinhala poems admiring the paintings on the polished Mirror Wall.'
+      },
+      {
+        id: 'd-rajamaligawa',
+        clue: 'The royal summit complex with terraced pools, fountains, and panoramic island views.',
+        english: 'Palace',
+        word: 'මාලිගාව',
+        phonetic: 'Mā-li-gā-wa',
+        tiles: ['මා', 'ලි', 'ගා', 'ව'],
+        distractors: ['ර', 'ත', 'ප'],
+        fact: 'Sigiriya’s hydraulic water gardens still shoot fountains naturally during monsoon rains!'
+      }
+    ]
+  },
+  {
+    id: 'exp-kandy',
+    name: 'Kandy Hill Capital',
+    sinhalaName: 'මහනුවර',
+    region: 'Central Highlands',
+    icon: '🥁',
+    mapX: 378,
+    mapY: 276,
+    sceneTheme: 'kandy',
+    intro:
+      'Explore the last royal kingdom nestled around Kandy Lake, filled with rhythmic Kandyan drums, dancers, and mountain mist.',
+    discoveries: [
+      {
+        id: 'd-nuwara',
+        clue: 'Locals call Kandy “Maha Nuwara” — literally the Great Royal City in the hills.',
+        english: 'City / Town',
+        word: 'නුවර',
+        phonetic: 'Nu-wa-ra',
+        tiles: ['නු', 'ව', 'ර'],
+        distractors: ['ක', 'ම', 'ල'],
+        fact: 'Kandy remained an independent Sinhalese kingdom for centuries, protecting traditional dance, art, and music.'
+      },
+      {
+        id: 'd-beraya',
+        clue: 'The resonant double-headed Kandyan drum whose heartbeat leads the Esala Perahera procession.',
+        english: 'Traditional Drum',
+        word: 'බෙරය',
+        phonetic: 'Be-ra-ya',
+        tiles: ['බෙ', 'ර', 'ය'],
+        distractors: ['ස', 'ත', 'හ'],
+        fact: 'The Gæta Beraya is carved from jackfruit or kohomba wood and played with intricate hand rhythms.'
+      },
+      {
+        id: 'd-natuma',
+        clue: 'Leaping silver-crowned performers spinning to drumbeats during royal festivals.',
+        english: 'Dance',
+        word: 'නැටුම',
+        phonetic: 'Næ-tu-ma',
+        tiles: ['නැ', 'ටු', 'ම'],
+        distractors: ['ප', 'ග', 'ව'],
+        fact: 'Kandyan Ves dance movements were inspired by the graceful flight of eagles and elephants.'
+      }
+    ]
+  },
+  {
+    id: 'exp-ella',
+    name: 'Ella & Tea Hills',
+    sinhalaName: 'ඇල්ල',
+    region: 'Uva Highlands',
+    icon: '🚂',
+    mapX: 432,
+    mapY: 320,
+    sceneTheme: 'ella',
+    intro:
+      'Watch blue trains glide over the stone Nine Arch Bridge surrounded by rolling Ceylon tea gardens and thundering waterfalls.',
+    discoveries: [
+      {
+        id: 'd-kanda',
+        clue: 'Misty emerald peaks like Ella Rock and Little Adam’s Peak overlooking the valley.',
+        english: 'Mountain / Hill',
+        word: 'කන්ද',
+        phonetic: 'Kan-da',
+        tiles: ['කන්', 'ද'],
+        distractors: ['ම', 'ර', 'ප'],
+        fact: 'Sri Lanka’s hill country reaches over 2,500 meters at Pidurutalagala and sacred Sri Pada.'
+      },
+      {
+        id: 'd-palama',
+        clue: 'The famous Nine Arch viaduct built entirely of stone, brick, and cement — with zero steel!',
+        english: 'Bridge',
+        word: 'පාලම',
+        phonetic: 'Pā-la-ma',
+        tiles: ['පා', 'ල', 'ම'],
+        distractors: ['න', 'ව', 'ත'],
+        fact: 'Local master builder P. K. Appuhami helped complete the Nine Arch Bridge in 1921.'
+      },
+      {
+        id: 'd-wathu',
+        clue: 'Endless bright-green hillside estates producing world-famous Ceylon Tea.',
+        english: 'Tea',
+        word: 'තේ',
+        phonetic: 'Thē',
+        tiles: ['තේ'],
+        distractors: ['ර', 'ග', 'ල'],
+        fact: '“Thē” is offered to nearly every guest in Sri Lanka — often sweet with milk or spiced with ginger!'
+      }
+    ]
+  },
+  {
+    id: 'exp-yala',
+    name: 'Yala Safari Coast',
+    sinhalaName: 'යාල',
+    region: 'Southeast Wilderness',
+    icon: '🐆',
+    mapX: 468,
+    mapY: 368,
+    sceneTheme: 'yala',
+    intro:
+      'Track wildlife along golden lagoons and dry-zone forests — home to one of the highest leopard densities on Earth.',
+    discoveries: [
+      {
+        id: 'd-kotiya',
+        clue: 'The stealthy golden big cat resting on rocky outcrops at sunrise in Yala.',
+        english: 'Leopard',
+        word: 'දිවියා',
+        phonetic: 'Di-wi-yā',
+        tiles: ['දි', 'වි', 'යා'],
+        distractors: ['ක', 'ම', 'හ'],
+        fact: 'The Sri Lankan leopard (Panthera pardus kotiya) is a unique subspecies found nowhere else on Earth.'
+      },
+      {
+        id: 'd-aliya',
+        clue: 'Gentle herds gathering by watering holes in the warm evening light.',
+        english: 'Elephant',
+        word: 'අලියා',
+        phonetic: 'A-li-yā',
+        tiles: ['අ', 'ලි', 'යා'],
+        distractors: ['ග', 'න', 'ර'],
+        fact: 'Sri Lanka hosts the largest seasonal gathering of Asian elephants in the world.'
+      },
+      {
+        id: 'd-wana',
+        clue: 'Wild coastal forest sanctuary teeming with peacocks, deer, and hornbills.',
+        english: 'Forest / Jungle',
+        word: 'වනය',
+        phonetic: 'Wa-na-ya',
+        tiles: ['ව', 'න', 'ය'],
+        distractors: ['ප', 'ල', 'බ'],
+        fact: 'Ancient Sri Lankan kings declared wildlife sanctuaries over 2,200 years ago!'
+      }
+    ]
+  },
+  {
+    id: 'exp-galle',
+    name: 'Galle Fort & Coast',
+    sinhalaName: 'ගාල්ල',
+    region: 'Southern Ocean',
+    icon: '⛵',
+    mapX: 344,
+    mapY: 416,
+    sceneTheme: 'galle',
+    intro:
+      'Stroll atop 17th-century coral-stone ramparts watching turquoise Indian Ocean waves crash beside the white Galle Lighthouse.',
+    discoveries: [
+      {
+        id: 'd-muhuda',
+        clue: 'The sparkling turquoise Indian Ocean stretching endlessly past the fort walls.',
+        english: 'Sea / Ocean',
+        word: 'මුහුද',
+        phonetic: 'Mu-hu-da',
+        tiles: ['මු', 'හු', 'ද'],
+        distractors: ['ර', 'ල', 'ක'],
+        fact: 'Ancient spice ships from Arabia, China, and Rome traded cinnamon and gems at Galle’s natural harbor.'
+      },
+      {
+        id: 'd-wella',
+        clue: 'Warm palm-lined golden sands curving around Sri Lanka’s southern bays.',
+        english: 'Beach / Shore',
+        word: 'වෙරළ',
+        phonetic: 'We-ra-la',
+        tiles: ['වෙ', 'ර', 'ළ'],
+        distractors: ['ම', 'න', 'ප'],
+        fact: 'Notice the retroflex “ළ” at the end of “Werala” — a classic coastal Sinhala word!'
+      },
+      {
+        id: 'd-oruwa',
+        clue: 'Traditional wooden outrigger fishing boats sailing out at dawn.',
+        english: 'Canoe / Boat',
+        word: 'ඔරුව',
+        phonetic: 'O-ru-wa',
+        tiles: ['ඔ', 'රු', 'ව'],
+        distractors: ['ග', 'ත', 'ස'],
+        fact: 'Traditional Sri Lankan outrigger canoes are balanced with a sleek wooden stabilizer float.'
+      }
+    ]
+  }
+];
+
+// ==================== GAME 3 (AGES 11-16): CEYLON EXPRESS TRAIN TRAIL ====================
+export const CEYLON_TRAIN_STOPS = [
+  {
+    id: 'tr-1',
+    station: 'Peradeniya Gardens',
+    sinhalaStation: 'පේරාදෙණිය',
+    scenery: 'gardens',
+    clue: 'Giant bamboo groves and royal orchids line the Mahaweli River. Build the Sinhala word for "Garden":',
+    english: 'Garden / Park',
+    word: 'උයන',
+    phonetic: 'U-ya-na',
+    tiles: ['උ', 'ය', 'න'],
+    distractors: ['ක', 'ම', 'ර'],
+    fact: 'Peradeniya Royal Botanic Gardens began as a Kandyan royal pleasure garden in the 14th century!'
+  },
+  {
+    id: 'tr-2',
+    station: 'Ramboda Cascades',
+    sinhalaStation: 'රම්බොඩ',
+    scenery: 'waterfall',
+    clue: 'Silver water plunges down emerald cliffs beside the mountain road! Build "Waterfall":',
+    english: 'Waterfall',
+    word: 'දිය ඇල්ල',
+    phonetic: 'Di-ya æl-la',
+    tiles: ['දි', 'ය', 'ඇල්', 'ල'],
+    distractors: ['ම', 'ග', 'ප'],
+    fact: 'Sri Lanka has over 380 named waterfalls — “Diya” means water and “Ælla” means cascade/fall!'
+  },
+  {
+    id: 'tr-3',
+    station: 'Matale Spice Valley',
+    sinhalaStation: 'මාතලේ',
+    scenery: 'spice',
+    clue: 'Sweet aromatic bark that made ancient Sri Lanka famous across the seas. Build "Cinnamon":',
+    english: 'Cinnamon',
+    word: 'කුරුඳු',
+    phonetic: 'Ku-run-du',
+    tiles: ['කු', 'රු', 'ඳු'],
+    distractors: ['න', 'ව', 'ත'],
+    fact: 'True Ceylon cinnamon (Cinnamomum verum) is native to Sri Lanka and prized worldwide for its delicate sweetness.'
+  },
+  {
+    id: 'tr-4',
+    station: 'Nuwara Eliya Highlands',
+    sinhalaStation: 'නුවරඑළිය',
+    scenery: 'mist',
+    clue: 'Cool white mountain mist drifts across the tea hills at dawn. Build "Mist / Fog":',
+    english: 'Mist / Fog',
+    word: 'මීදුම',
+    phonetic: 'Mī-du-ma',
+    tiles: ['මී', 'දු', 'ම'],
+    distractors: ['ල', 'ර', 'ක'],
+    fact: 'Nuwara Eliya means “City of Light” — its cool highland climate grows crisp tea, strawberries, and roses.'
+  },
+  {
+    id: 'tr-5',
+    station: 'Pattipola Summit',
+    sinhalaStation: 'පට්ටිපොළ',
+    scenery: 'clouds',
+    clue: 'At 1,897m, this is Sri Lanka’s highest train station — right inside the sky! Build "Cloud":',
+    english: 'Cloud',
+    word: 'වලාකුළ',
+    phonetic: 'Wa-lā-ku-la',
+    tiles: ['ව', 'ලා', 'කු', 'ළ'],
+    distractors: ['ප', 'න', 'හ'],
+    fact: 'Pattipola sits next to Horton Plains National Park, a UNESCO cloud-forest plateau.'
+  },
+  {
+    id: 'tr-6',
+    station: 'Nine Arch Viaduct',
+    sinhalaStation: 'ආරුක්කු නවය',
+    scenery: 'bridge',
+    clue: 'Our blue express chugs across the iconic curved stone viaduct! Build "Train":',
+    english: 'Train',
+    word: 'කෝච්චිය',
+    phonetic: 'Kōch-chi-ya',
+    tiles: ['කෝච්', 'චි', 'ය'],
+    distractors: ['ම', 'ග', 'ර'],
+    fact: 'In formal written Sinhala a train is “දුම්රිය” (Dum-ri-ya — smoke carriage), while in everyday speech everyone says “Kōchchiya”!'
+  },
+  {
+    id: 'tr-7',
+    station: 'Hikkaduwa Coral Bay',
+    sinhalaStation: 'හික්කඩුව',
+    scenery: 'ocean',
+    clue: 'Descending to the southern coast, sea turtles glide over colorful reefs. Build "Turtle":',
+    english: 'Sea Turtle',
+    word: 'කැස්බෑවා',
+    phonetic: 'Kæs-bǣ-wā',
+    tiles: ['කැස්', 'බෑ', 'වා'],
+    distractors: ['ල', 'න', 'ප'],
+    fact: 'Five of the world’s seven sea turtle species come ashore to nest on Sri Lanka’s sandy beaches!'
+  },
+  {
+    id: 'tr-8',
+    station: 'Sri Lanka Finale',
+    sinhalaStation: 'ශ්‍රී ලංකාව',
+    scenery: 'sunset',
+    clue: 'Golden tropical sunset illuminates the entire teardrop island! Build "Island":',
+    english: 'Island',
+    word: 'දූපත',
+    phonetic: 'Dū-pa-tha',
+    tiles: ['දූ', 'ප', 'ත'],
+    distractors: ['ර', 'ම', 'ක'],
+    fact: 'Sri Lanka is lovingly called the “Pearl of the Indian Ocean” — “Dūpatha” means island in Sinhala!'
   }
 ];
 

@@ -13,14 +13,28 @@ import {
   SHELL_ICON_SVG,
   KIDS_RANK_ICON_BASE,
   KIDS_RANKS,
+  EXPLORER_RANK_ICON_BASE,
+  EXPLORER_RANKS,
   KIDS_SVG_ART,
   KIDS_HISTORY_CHAPTERS,
   KIDS_WORD_PUZZLES,
   SAND_TRAY_LETTERS,
   INK_PEN_COLORS,
   RULED_PAPER_WORDS,
+  KIDS_RIVER_WORDS,
+  EXPLORER_MAP_LANDMARKS,
+  CEYLON_TRAIN_STOPS,
   PADMINI_VIDEO_LIBRARY
-} from './abroad_data.js?v=15';
+} from './abroad_data.js?v=25';
+import {
+  renderRiverRaftShell,
+  initRiverRaftGame,
+  renderIslandExpeditionView,
+  renderCeylonTrainView,
+  initCeylonTrainCanvas,
+  playTrainWhistle,
+  playDiscoveryChime
+} from './games.js?v=25';
 import {
   speakSinhala,
   findSinhalaVoice,
@@ -34,7 +48,7 @@ import {
   updatePenScratch,
   stopPenScratch,
   playPaperClearSound
-} from './audio.js?v=15';
+} from './audio.js?v=25';
 
 const STORAGE_KEY = 'ayubowan_sinhala_v2';
 
@@ -57,11 +71,18 @@ const defaultState = {
   paperTracedWords: [],
   paperWordIndex: 0,
   paperPenColorId: 'blue',
+  paperColorMatch: true,
   paperShowGuide: true,
   paperSoundOn: true,
   savedIds: ['v8', 'v14'],
   quizMode: 'mcq', // visitor: mcq | flashcards | builder | roleplay
-  kidsGameMode: 'picture-match', // kids: picture-match | word-spell | color-trace
+  kidsGameMode: 'river-catch', // kids 5-10: river-catch | picture-match | word-spell | color-trace
+  explorerGameMode: 'island-expedition', // 11-16: island-expedition | ceylon-train
+  riverWordIndex: 0,
+  explorerLandmarkId: EXPLORER_MAP_LANDMARKS[0].id,
+  explorerDiscoveredIds: [],
+  trainStopIndex: 0,
+  trainSolvedIds: [],
   scriptTab: 'combiner',
   selectedConsonant: 'ක',
   selectedPillamId: 'inherent',
@@ -96,7 +117,18 @@ let session = {
   kidSpellIndex: 0,
   kidSpellTiles: [],
   kidSpellChosen: [],
-  kidSpellChecked: null
+  kidSpellChecked: null,
+  // 11-16 Explorer games session
+  expDiscIndex: 0,
+  expTileBankForId: null,
+  expTileBank: [],
+  expChosenIndices: [],
+  expChecked: null,
+  trainTileBankForId: null,
+  trainTileBank: [],
+  trainChosenIndices: [],
+  trainChecked: null,
+  trainBoost: false
 };
 
 function loadState() {
@@ -129,6 +161,9 @@ function saveState() {
         kidsCollectedIds: state.kidsCollectedIds,
         sandTracedLetters: state.sandTracedLetters,
         paperTracedWords: state.paperTracedWords,
+        paperColorMatch: state.paperColorMatch,
+        explorerDiscoveredIds: state.explorerDiscoveredIds,
+        trainSolvedIds: state.trainSolvedIds,
         savedIds: state.savedIds,
         customVideos: state.customVideos
       })
@@ -168,13 +203,15 @@ function getAllKidsCards() {
 }
 
 function awardXp(amount, shellsAmount = 0) {
-  const prevRank = getKidsRank(state.shells).current;
+  const prevRank =
+    state.ageGroup === '11-16' ? getExplorerRank(state.shells).current : getKidsRank(state.shells).current;
   state.xp += amount;
   state.shells += shellsAmount;
   saveState();
   updateTopbarStats();
   if (shellsAmount > 0) {
-    const nextRank = getKidsRank(state.shells).current;
+    const nextRank =
+      state.ageGroup === '11-16' ? getExplorerRank(state.shells).current : getKidsRank(state.shells).current;
     if (nextRank.level > prevRank.level) {
       setTimeout(() => {
         showToast(`🎉 Rank Up! Rank ${nextRank.level}: ${nextRank.title}!`);
@@ -184,9 +221,14 @@ function awardXp(amount, shellsAmount = 0) {
 }
 
 let kidsRanksList = KIDS_RANKS.map((r) => ({ ...r }));
+let explorerRanksList = EXPLORER_RANKS.map((r) => ({ ...r }));
 
 function getRankIconUrl(rank) {
   return `${KIDS_RANK_ICON_BASE}${encodeURIComponent(rank.icon)}`;
+}
+
+function getExplorerRankIconUrl(rank) {
+  return `${EXPLORER_RANK_ICON_BASE}${encodeURIComponent(rank.icon)}`;
 }
 
 async function syncKidsRanksFromJson() {
@@ -209,12 +251,41 @@ async function syncKidsRanksFromJson() {
   }
 }
 
+async function syncExplorerRanksFromJson() {
+  try {
+    const res = await fetch(`${EXPLORER_RANK_ICON_BASE}ranks.json`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data) && data.length) {
+      explorerRanksList = data.map((r) => ({
+        level: Number(r.rank),
+        id: String(r.name || r.rank).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        title: String(r.name),
+        minShells: Number(r.minXP ?? r.minShells ?? 0),
+        icon: String(r.icon)
+      }));
+      render();
+    }
+  } catch {
+    // Fall back cleanly to built-in EXPLORER_RANKS list
+  }
+}
+
 function getKidsRank(shells) {
   let current = kidsRanksList[0];
   for (const r of kidsRanksList) {
     if (shells >= r.minShells) current = r;
   }
   const next = kidsRanksList.find((r) => r.level === current.level + 1) || null;
+  return { current, next };
+}
+
+function getExplorerRank(shells) {
+  let current = explorerRanksList[0];
+  for (const r of explorerRanksList) {
+    if (shells >= r.minShells) current = r;
+  }
+  const next = explorerRanksList.find((r) => r.level === current.level + 1) || null;
   return { current, next };
 }
 
@@ -291,7 +362,7 @@ function renderWelcomeHome() {
             <div class="summary-icon" aria-hidden="true">🏖️</div>
             <span class="summary-pill">Sand + Ink Paper</span>
           </div>
-          <h3>Write Letters with Fun</h3>
+          <h3>Practice Letter Writing the Most Fun Way</h3>
           <p>Carve letters in sunlit beach sand with tactile sound effects, then write color-matched words with fountain ink pens.</p>
           <span class="summary-link">Start Writing →</span>
         </button>
@@ -734,22 +805,50 @@ function renderSandTrayView() {
         : ''
     }
 
-    <div class="sand-letter-strip" role="listbox" aria-label="Choose a Sinhala letter to trace">
-      ${SAND_TRAY_LETTERS.map((entry, idx) => {
-        const active = idx === state.sandLetterIndex % SAND_TRAY_LETTERS.length;
-        const done = state.sandTracedLetters.includes(entry.letter);
-        return `
-          <button
-            class="sand-letter-btn ${active ? 'active' : ''} ${done ? 'done' : ''}"
-            data-sand-letter="${idx}"
-            type="button"
-            title="${escapeHtml(entry.letter)} (${escapeHtml(entry.sound)}) — ${escapeHtml(entry.example)}"
-          >
-            <span class="sinhala-text">${entry.letter}</span>
-            ${done ? '<span class="sand-done-dot" aria-label="Mastered">✓</span>' : ''}
-          </button>
-        `;
-      }).join('')}
+    <div class="sand-alphabet-groups" role="listbox" aria-label="Choose a Sinhala letter to trace">
+      <div class="sand-group-block">
+        <div class="sand-group-label">Vowels (<span class="sinhala-text">ස්වර</span>) • 12</div>
+        <div class="sand-letter-strip">
+          ${SAND_TRAY_LETTERS.map((entry, idx) => {
+            if (entry.group !== 'vowel') return '';
+            const active = idx === state.sandLetterIndex % SAND_TRAY_LETTERS.length;
+            const done = state.sandTracedLetters.includes(entry.letter);
+            return `
+              <button
+                class="sand-letter-btn ${active ? 'active' : ''} ${done ? 'done' : ''}"
+                data-sand-letter="${idx}"
+                type="button"
+                title="${escapeHtml(entry.letter)} (${escapeHtml(entry.sound)}) — ${escapeHtml(entry.example)}"
+              >
+                <span class="sinhala-text">${entry.letter}</span>
+                ${done ? '<span class="sand-done-dot" aria-label="Mastered">✓</span>' : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="sand-group-block">
+        <div class="sand-group-label">Consonants (<span class="sinhala-text">ව්‍යංජන</span>) • 19</div>
+        <div class="sand-letter-strip">
+          ${SAND_TRAY_LETTERS.map((entry, idx) => {
+            if (entry.group !== 'consonant') return '';
+            const active = idx === state.sandLetterIndex % SAND_TRAY_LETTERS.length;
+            const done = state.sandTracedLetters.includes(entry.letter);
+            return `
+              <button
+                class="sand-letter-btn ${active ? 'active' : ''} ${done ? 'done' : ''}"
+                data-sand-letter="${idx}"
+                type="button"
+                title="${escapeHtml(entry.letter)} (${escapeHtml(entry.sound)}) — ${escapeHtml(entry.example)}"
+              >
+                <span class="sinhala-text">${entry.letter}</span>
+                ${done ? '<span class="sand-done-dot" aria-label="Mastered">✓</span>' : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
     </div>
 
     <div class="sand-stage-card">
@@ -1722,9 +1821,10 @@ function getInkColor(colorId) {
 }
 
 function renderColoredWordHtml(wordObj) {
+  const blueCol = getInkColor('blue');
   return wordObj.letters
     .map((ltr) => {
-      const col = getInkColor(ltr.colorId);
+      const col = state.paperColorMatch ? getInkColor(ltr.colorId) : blueCol;
       return `<span class="sinhala-text" style="color:${col.hex}">${escapeHtml(ltr.char)}</span>`;
     })
     .join('');
@@ -1733,7 +1833,9 @@ function renderColoredWordHtml(wordObj) {
 function renderRuledPaperView() {
   const wordObj = RULED_PAPER_WORDS[state.paperWordIndex % RULED_PAPER_WORDS.length];
   const isMastered = state.paperTracedWords.includes(wordObj.id);
-  const activePen = getInkColor(state.paperPenColorId);
+  const colorMatchOn = Boolean(state.paperColorMatch);
+  if (!colorMatchOn) state.paperPenColorId = 'blue';
+  const activePen = getInkColor(colorMatchOn ? state.paperPenColorId : 'blue');
 
   return `
     <div class="lesson-header">
@@ -1746,7 +1848,11 @@ function renderRuledPaperView() {
           <span class="sinhala-text" style="color:var(--emerald)">රූල් කොළය</span> • Ruled Paper Word Writing
         </h2>
         <div style="color:var(--ink-muted);font-size:14px">
-          Trace 2–3 letter Sinhala words with a fountain ink pen and <strong>match each letter's color</strong> — earn <strong>+15 🐚 Shells</strong> per word!
+          ${
+            colorMatchOn
+              ? "Trace 2–3 letter Sinhala words with a fountain ink pen and <strong>match each letter's color</strong> — earn <strong>+15 🐚 Shells</strong> per word!"
+              : 'Trace 2–3 letter Sinhala words neatly using <strong>Royal Blue ink</strong> — earn <strong>+15 🐚 Shells</strong> per word!'
+          }
           • <span id="paper-mastered-count">${state.paperTracedWords.length}/${RULED_PAPER_WORDS.length}</span> mastered
         </div>
       </div>
@@ -1787,27 +1893,38 @@ function renderRuledPaperView() {
               <span style="color:var(--emerald);font-weight:700;font-size:15px">(${escapeHtml(wordObj.phonetic)})</span>
               ${isMastered ? '<span class="sand-mastered-tag">🐚 Mastered</span>' : ''}
             </div>
-            <div class="paper-color-legend" aria-label="Required ink colors for each letter">
-              <span class="legend-prefix">Match colors:</span>
-              ${wordObj.letters
-                .map((ltr) => {
-                  const col = getInkColor(ltr.colorId);
-                  return `
-                    <button
-                      class="color-legend-chip"
-                      style="--chip-col:${col.hex}"
-                      data-pick-pen-color="${col.id}"
-                      type="button"
-                      title="Pick ${escapeHtml(col.name)} ink for ${escapeHtml(ltr.char)}"
-                    >
-                      <span class="legend-dot" style="background:${col.hex}"></span>
-                      <span class="sinhala-text" style="font-size:16px;font-weight:700">${escapeHtml(ltr.char)}</span>
-                      <span>${escapeHtml(col.name)}</span>
-                    </button>
-                  `;
-                })
-                .join('')}
-            </div>
+            ${
+              colorMatchOn
+                ? `
+              <div class="paper-color-legend" aria-label="Required ink colors for each letter">
+                <span class="legend-prefix">Match colors:</span>
+                ${wordObj.letters
+                  .map((ltr) => {
+                    const col = getInkColor(ltr.colorId);
+                    return `
+                      <button
+                        class="color-legend-chip"
+                        style="--chip-col:${col.hex}"
+                        data-pick-pen-color="${col.id}"
+                        type="button"
+                        title="Pick ${escapeHtml(col.name)} ink for ${escapeHtml(ltr.char)}"
+                      >
+                        <span class="legend-dot" style="background:${col.hex}"></span>
+                        <span class="sinhala-text" style="font-size:16px;font-weight:700">${escapeHtml(ltr.char)}</span>
+                        <span>${escapeHtml(col.name)}</span>
+                      </button>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            `
+                : `
+              <div class="paper-color-legend">
+                <span class="legend-prefix" style="color:${activePen.hex}">✒️ Blue Ink Mode:</span>
+                <span style="font-size:12.5px;color:var(--ink-muted)">Color matching is off — write all letters cleanly in Royal Blue ink.</span>
+              </div>
+            `
+            }
           </div>
         </div>
         <div class="sand-prompt-controls">
@@ -1818,6 +1935,14 @@ function renderRuledPaperView() {
             type="button"
           >
             🔊 Hear Word
+          </button>
+          <button
+            class="ghost-btn-sm ${colorMatchOn ? 'sand-toggle-on' : ''}"
+            data-paper-toggle-color-match="1"
+            type="button"
+            aria-pressed="${colorMatchOn ? 'true' : 'false'}"
+          >
+            ${colorMatchOn ? '🎨 Color Match: On' : '🎨 Color Match: Off'}
           </button>
           <button
             class="ghost-btn-sm ${state.paperShowGuide ? 'sand-toggle-on' : ''}"
@@ -1839,12 +1964,14 @@ function renderRuledPaperView() {
       <div class="pen-palette-bar" role="group" aria-label="Select ink pen color">
         <div class="pen-palette-label">
           ✒️ Ink Pen: <strong id="active-pen-name" style="color:${activePen.hex}">${escapeHtml(activePen.name)}</strong>
+          ${!colorMatchOn ? '<span style="font-size:12px;color:var(--ink-soft);margin-left:6px">(Blue ink only)</span>' : ''}
         </div>
         <div class="pen-swatches">
-          ${INK_PEN_COLORS.map(
-            (col) => `
+          ${(colorMatchOn ? INK_PEN_COLORS : [getInkColor('blue')])
+            .map(
+              (col) => `
             <button
-              class="pen-color-btn ${state.paperPenColorId === col.id ? 'active' : ''}"
+              class="pen-color-btn ${activePen.id === col.id ? 'active' : ''}"
               data-pick-pen-color="${col.id}"
               style="--pen-hex:${col.hex}"
               type="button"
@@ -1854,7 +1981,8 @@ function renderRuledPaperView() {
               <span class="pen-color-name">${escapeHtml(col.name.split(' ')[1] || col.name)}</span>
             </button>
           `
-          ).join('')}
+            )
+            .join('')}
         </div>
       </div>
 
@@ -1862,7 +1990,7 @@ function renderRuledPaperView() {
         <div class="ruled-notebook-shell">
           <div class="ruled-notebook-header">
             <span class="sinhala-text">රූල් කොළය • Exercise Book</span>
-            <span>Match each letter’s ink color along the ruled lines</span>
+            <span>${colorMatchOn ? 'Match each letter’s ink color along the ruled lines' : 'Trace neatly in Royal Blue ink along the ruled lines'}</span>
           </div>
           <div class="ruled-paper-bed">
             <canvas id="ruled-paper-canvas" width="720" height="360" aria-label="Ruled paper ink canvas for tracing ${escapeHtml(wordObj.word)}"></canvas>
@@ -2113,10 +2241,11 @@ function initRuledPaperCanvas() {
       unionCorridorCtx.strokeText(m.ltr.char, drawX, drawY);
       unionCorridorCtx.fillText(m.ltr.char, drawX, drawY);
 
+      const targetColorId = state.paperColorMatch ? m.ltr.colorId : 'blue';
       return {
         char: m.ltr.char,
-        colorId: m.ltr.colorId,
-        colorObj: getInkColor(m.ltr.colorId),
+        colorId: targetColorId,
+        colorObj: getInkColor(targetColorId),
         fontSpec,
         drawX,
         drawY,
@@ -2298,7 +2427,7 @@ function initRuledPaperCanvas() {
     drawing = true;
     canvas.setPointerCapture(e.pointerId);
     const pt = getPos(e);
-    const col = getInkColor(state.paperPenColorId);
+    const col = getInkColor(state.paperColorMatch ? state.paperPenColorId : 'blue');
     const w = 11.5;
     currentStroke = { colorId: col.id, points: [{ x: pt.x, y: pt.y, w }] };
     strokeHistory.push(currentStroke);
@@ -2467,7 +2596,7 @@ function initRuledPaperCanvas() {
       const wrongCov = targetPx > 0 ? wrongColorPx / targetPx : 0;
       sumCoverage += rightCov;
 
-      if (wrongCov >= 0.22 && wrongCov > rightCov * 0.55) {
+      if (state.paperColorMatch && wrongCov >= 0.22 && wrongCov > rightCov * 0.55) {
         if (!wrongColorIssue) {
           wrongColorIssue = { char: l.char, colorObj: l.colorObj };
         }
@@ -2481,7 +2610,7 @@ function initRuledPaperCanvas() {
     const avgCovPct = Math.round((sumCoverage / Math.max(1, letterLayouts.length)) * 100);
     const accPct = Math.round(trailAcc * 100);
 
-    if (wrongColorIssue) {
+    if (state.paperColorMatch && wrongColorIssue) {
       showFeedback(
         'err',
         `<strong>Color mismatch!</strong> Letter <span class="sinhala-text" style="font-size:20px;font-weight:700;color:${wrongColorIssue.colorObj.hex}">${escapeHtml(wrongColorIssue.char)}</span> needs <strong style="color:${wrongColorIssue.colorObj.hex}">${escapeHtml(wrongColorIssue.colorObj.name)}</strong> ink! Tap <em>Undo</em> or <em>Clear Page</em> and trace it in the matching pen color.`
@@ -2542,7 +2671,7 @@ function initRuledPaperCanvas() {
 
     showFeedback(
       'ok',
-      `<strong>Niyamai! +15 🐚 Shells!</strong> Beautiful ink writing &amp; color match for ${renderColoredWordHtml(wordObj)} (${escapeHtml(wordObj.meaning)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${avgCovPct}%</strong>.`
+      `<strong>Niyamai! +15 🐚 Shells!</strong> Beautiful ${state.paperColorMatch ? 'ink writing &amp; color match' : 'Royal Blue ink writing'} for ${renderColoredWordHtml(wordObj)} (${escapeHtml(wordObj.meaning)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${avgCovPct}%</strong>.`
     );
   };
 
@@ -2598,8 +2727,32 @@ function prepareKidSpellPuzzle() {
   session.kidSpellChecked = null;
 }
 
+function renderGamesAgeBanner(activeTier) {
+  return `
+    <div class="games-tier-bar">
+      <div>
+        <h2>${activeTier === '5-10' ? 'Little Cubs Word Arcade (Ages 5–10)' : 'Expedition Sri Lanka Games (Ages 11–16)'}</h2>
+        <p>${
+          activeTier === '5-10'
+            ? 'Steer your river canoe, match Sri Lankan pictures, spell words &amp; trace colorful letters!'
+            : 'Explore iconic Sri Lankan regions and ride the blue hill-country train while decoding real Sinhala vocabulary!'
+        }</p>
+      </div>
+      <div class="games-tier-switch" role="group" aria-label="Switch games age group">
+        <button class="games-tier-btn ${activeTier === '5-10' ? 'active' : ''}" data-games-age="5-10" type="button">
+          🦎 Ages 5–10
+        </button>
+        <button class="games-tier-btn ${activeTier === '11-16' ? 'active' : ''}" data-games-age="11-16" type="button">
+          🧭 Ages 11–16
+        </button>
+      </div>
+    </div>
+  `;
+}
+
 function renderKidsGamesView() {
   const tabs = [
+    { id: 'river-catch', label: '🛶 River Raft Word Catch' },
     { id: 'picture-match', label: '🎯 Picture Match' },
     { id: 'word-spell', label: '🧩 Spell the Word' },
     { id: 'color-trace', label: '🎨 Rainbow Trace' }
@@ -2607,7 +2760,10 @@ function renderKidsGamesView() {
 
   let stageHtml = '';
 
-  if (state.kidsGameMode === 'picture-match') {
+  if (state.kidsGameMode === 'river-catch') {
+    const wordObj = KIDS_RIVER_WORDS[state.riverWordIndex % KIDS_RIVER_WORDS.length];
+    stageHtml = renderRiverRaftShell(wordObj, 0, 0, 0);
+  } else if (state.kidsGameMode === 'picture-match') {
     const all = getAllKidsCards();
     const target = all[session.kidMatchIndex % all.length];
     if (!session.kidMatchOptions.length || !session.kidMatchOptions.some((o) => o.id === target.id)) {
@@ -2802,18 +2958,68 @@ function renderKidsGamesView() {
   }
 
   return `
-    <div class="section-head">
-      <div>
-        <h2>Little Cubs Arcade (Ages 5–10)</h2>
-        <p>Learn Sinhala letters and words through colorful Sri Lankan games!</p>
-      </div>
-    </div>
+    ${renderGamesAgeBanner('5-10')}
 
     <div class="mode-tabs">
       ${tabs
         .map(
           (t) => `
         <button class="mode-tab ${state.kidsGameMode === t.id ? 'active' : ''}" data-kid-game-mode="${t.id}" type="button">
+          ${t.label}
+        </button>
+      `
+        )
+        .join('')}
+    </div>
+
+    ${stageHtml}
+  `;
+}
+
+function renderExplorerGamesView() {
+  const tabs = [
+    { id: 'island-expedition', label: '🗺️ Island Expedition Map' },
+    { id: 'ceylon-train', label: '🚂 Ceylon Express Word Trail' }
+  ];
+
+  const expSessionObj = {
+    discIndex: session.expDiscIndex,
+    tileBankForId: session.expTileBankForId,
+    tileBank: session.expTileBank,
+    chosenIndices: session.expChosenIndices,
+    checked: session.expChecked
+  };
+
+  const trainSessionObj = {
+    tileBankForId: session.trainTileBankForId,
+    tileBank: session.trainTileBank,
+    chosenIndices: session.trainChosenIndices,
+    checked: session.trainChecked
+  };
+
+  const stageHtml =
+    state.explorerGameMode === 'ceylon-train'
+      ? renderCeylonTrainView(state, trainSessionObj)
+      : renderIslandExpeditionView(state, expSessionObj);
+
+  // Sync back any freshly shuffled banks
+  session.expTileBankForId = expSessionObj.tileBankForId;
+  session.expTileBank = expSessionObj.tileBank;
+  session.expChosenIndices = expSessionObj.chosenIndices;
+  session.expChecked = expSessionObj.checked;
+  session.trainTileBankForId = trainSessionObj.tileBankForId;
+  session.trainTileBank = trainSessionObj.tileBank;
+  session.trainChosenIndices = trainSessionObj.chosenIndices;
+  session.trainChecked = trainSessionObj.checked;
+
+  return `
+    ${renderGamesAgeBanner('11-16')}
+
+    <div class="mode-tabs">
+      ${tabs
+        .map(
+          (t) => `
+        <button class="mode-tab ${state.explorerGameMode === t.id ? 'active' : ''}" data-explorer-game-mode="${t.id}" type="button">
           ${t.label}
         </button>
       `
@@ -2890,44 +3096,90 @@ function renderAbroadOlderHome(ageId) {
   const attachedCount = videos.filter((v) => Boolean(state.customVideos[v.id])).length;
   const isTeen = ageId === '11-16';
 
-  const tier = isTeen
-    ? state.xp >= 300
-      ? { icon: '🏆', title: 'Island Scholar' }
-      : state.xp >= 120
-      ? { icon: '🧭', title: 'Chronicle Seeker' }
-      : { icon: '🌱', title: 'Young Explorer' }
-    : state.xp >= 400
-    ? { icon: '👑', title: 'Sinhala Maestro' }
-    : state.xp >= 150
-    ? { icon: '📜', title: 'Heritage Reader' }
-    : { icon: '🪷', title: 'Mastery Initiate' };
+  const { current: explorerRank, next: nextExplorerRank } = getExplorerRank(state.shells);
+  const explorerPct = nextExplorerRank
+    ? Math.min(
+        100,
+        Math.round(((state.shells - explorerRank.minShells) / (nextExplorerRank.minShells - explorerRank.minShells)) * 100)
+      )
+    : 100;
+
+  const adultTier =
+    state.xp >= 400
+      ? { icon: '👑', title: 'Sinhala Maestro' }
+      : state.xp >= 150
+      ? { icon: '📜', title: 'Heritage Reader' }
+      : { icon: '🪷', title: 'Mastery Initiate' };
 
   const milestones = isTeen
     ? ['Reading Street Signs', 'Island Chronicles', 'Speaking with Elders']
     : ['Spoken vs. Literary', 'Mahavamsa & Poetry', 'Script Fluency', 'Proverbs & Songs'];
 
-  return `
-    ${renderAgeSelectorSection()}
+  const dashboardHtml = isTeen
+    ? `
+      <div class="older-achievement-box explorer-rank-box" aria-label="Ages 11–16 Young Explorers rank dashboard">
+        <div class="kids-stars-row">
+          <span class="rank-emblem-icon explorer-emblem-icon">
+            <img src="${getExplorerRankIconUrl(explorerRank)}" alt="${escapeHtml(explorerRank.title)}" />
+          </span>
+          <div>
+            <div class="rank-level-kicker">Rank ${explorerRank.level} of ${explorerRanksList.length} • Young Explorers</div>
+            <div class="rank-title-text">${escapeHtml(explorerRank.title)}</div>
+          </div>
+        </div>
 
-    <section class="teacher-banner teacher-banner-grid">
-      <div>
-        <span class="hero-badge">${escapeHtml(ag.label)} • ${escapeHtml(ag.sinhalaTitle)}</span>
-        <h1>Teacher Padmini’s Sinhala Video Library</h1>
-        <p style="margin:0 0 16px;color:rgba(255,255,255,0.9);max-width:650px">
-          ${escapeHtml(ag.pedagogy)} Dedicated placeholder modules are ready below for Teacher Padmini’s upcoming video lessons.
-        </p>
-        <div class="hero-actions">
-          <button class="btn btn-warm" data-nav="script" type="button">Open Script Lab</button>
-          <button class="btn btn-outline-light" data-nav="culture" type="button">Sri Lankan History &amp; Grammar</button>
+        <div class="shells-counter-row">
+          <span class="shell-inline-icon">${SHELL_ICON_SVG}</span>
+          <span>${state.shells} Shells • ${attachedCount}/${videos.length} Videos Ready • ${state.sandTracedLetters.length + state.paperTracedWords.length} Writing Done</span>
+        </div>
+
+        <div class="rank-progress-wrap">
+          <div class="rank-progress-meta">
+            <span>${
+              nextExplorerRank
+                ? `Next: Rank ${nextExplorerRank.level} ${escapeHtml(nextExplorerRank.title)}`
+                : 'Max Explorer Rank Achieved! 👑'
+            }</span>
+            <span>${
+              nextExplorerRank ? `${nextExplorerRank.minShells - state.shells} more shells` : `${state.shells} shells`
+            }</span>
+          </div>
+          <div class="rank-progress-bar">
+            <div class="rank-progress-fill" style="width:${explorerPct}%"></div>
+          </div>
+        </div>
+
+        <div class="shelf-caption">Explorer Rank Badges (${explorerRank.level}/${explorerRanksList.length} Unlocked):</div>
+        <div class="rank-badges-grid">
+          ${explorerRanksList
+            .map((r) => {
+              const unlocked = state.shells >= r.minShells;
+              const isCurrent = r.level === explorerRank.level;
+              return `
+                <div
+                  class="rank-mini-badge explorer-mini-badge ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''}"
+                  title="Rank ${r.level}: ${escapeHtml(r.title)} (${unlocked ? 'Earned!' : `Earn ${r.minShells} Shells to unlock`})"
+                >
+                  <img src="${getExplorerRankIconUrl(r)}" alt="${escapeHtml(r.title)}" loading="lazy" />
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+
+        <div class="shelf-caption">Explorer Milestones:</div>
+        <div class="older-milestone-chips">
+          ${milestones.map((m) => `<span>✦ ${escapeHtml(m)}</span>`).join('')}
         </div>
       </div>
-
+    `
+    : `
       <div class="older-achievement-box" aria-label="${escapeHtml(ag.label)} achievement dashboard">
         <div class="older-ach-head">
-          <span class="older-ach-icon" aria-hidden="true">${tier.icon}</span>
+          <span class="older-ach-icon" aria-hidden="true">${adultTier.icon}</span>
           <div>
             <div class="rank-level-kicker">${escapeHtml(ag.label)} Dashboard</div>
-            <div class="rank-title-text">${tier.title}</div>
+            <div class="rank-title-text">${adultTier.title}</div>
           </div>
         </div>
         <div class="older-ach-stats">
@@ -2944,11 +3196,36 @@ function renderAbroadOlderHome(ageId) {
             <span>Writing Done</span>
           </div>
         </div>
-        <div class="shelf-caption">${isTeen ? 'Explorer Milestones:' : 'Mastery Pillars:'}</div>
+        <div class="shelf-caption">Mastery Pillars:</div>
         <div class="older-milestone-chips">
           ${milestones.map((m) => `<span>✦ ${escapeHtml(m)}</span>`).join('')}
         </div>
       </div>
+    `;
+
+  return `
+    ${renderAgeSelectorSection()}
+
+    <section class="teacher-banner teacher-banner-grid">
+      <div>
+        <span class="hero-badge">${escapeHtml(ag.label)} • ${escapeHtml(ag.sinhalaTitle)}</span>
+        <h1>Teacher Padmini’s Sinhala Video Library</h1>
+        <p style="margin:0 0 16px;color:rgba(255,255,255,0.9);max-width:650px">
+          ${escapeHtml(ag.pedagogy)} Dedicated placeholder modules are ready below for Teacher Padmini’s upcoming video lessons.
+        </p>
+        <div class="hero-actions">
+          ${
+            isTeen
+              ? `<button class="btn btn-warm" data-nav="practice" type="button">Play Expedition Games 🗺️</button>`
+              : `<button class="btn btn-warm" data-nav="script" type="button">Open Script Lab</button>`
+          }
+          <button class="btn btn-outline-light" data-nav="${isTeen ? 'script' : 'culture'}" type="button">
+            ${isTeen ? 'Open Script Lab' : 'Sri Lankan History &amp; Grammar'}
+          </button>
+        </div>
+      </div>
+
+      ${dashboardHtml}
     </section>
 
     <section>
@@ -3744,7 +4021,7 @@ function updateTopbarStats() {
 
   if (state.track === 'diaspora') {
     if (navPractice) {
-      navPractice.textContent = state.ageGroup === '5-10' ? 'Kids Games' : 'Practice & Quests';
+      navPractice.textContent = state.ageGroup === '5-10' ? 'Kids Games' : 'Expedition Games';
       navPractice.dataset.nav = 'practice';
     }
     if (nav4) {
@@ -3828,9 +4105,27 @@ function render() {
     if (state.track === 'diaspora') {
       if (state.ageGroup === '5-10') {
         main.innerHTML = renderKidsGamesView();
-        if (state.kidsGameMode === 'color-trace') initDrawingCanvas(state.traceColor);
+        if (state.kidsGameMode === 'river-catch') {
+          const curRank = getKidsRank(state.shells).current;
+          sandTrayCleanup = initRiverRaftGame({
+            state,
+            rankIconUrl: getRankIconUrl(curRank),
+            onWordSolved: (w) => {
+              awardXp(15, 15);
+              showToast(`🐚 +15 Shells for catching ${w.word}!`);
+            },
+            onSpeakWord: (w) => handleListenText({ sinhala: w.word, phonetic: w.phonetic })
+          });
+        } else if (state.kidsGameMode === 'color-trace') {
+          initDrawingCanvas(state.traceColor);
+        }
       } else {
-        main.innerHTML = renderVideosLibraryView();
+        main.innerHTML = renderExplorerGamesView();
+        if (state.explorerGameMode === 'ceylon-train') {
+          const curStop = CEYLON_TRAIN_STOPS[state.trainStopIndex % CEYLON_TRAIN_STOPS.length];
+          sandTrayCleanup = initCeylonTrainCanvas(curStop.scenery, session.trainBoost);
+          session.trainBoost = false;
+        }
       }
     } else {
       main.innerHTML = renderVisitorPracticeView();
@@ -3964,9 +4259,24 @@ function bindGlobalEvents() {
       return;
     }
 
+    if (e.target.closest('[data-paper-toggle-color-match]')) {
+      state.paperColorMatch = !state.paperColorMatch;
+      if (!state.paperColorMatch) {
+        state.paperPenColorId = 'blue';
+      }
+      saveState();
+      showToast(
+        state.paperColorMatch
+          ? '🎨 Color Matching On — match each letter’s ink color!'
+          : '✒️ Color Matching Off — writing in Royal Blue ink only'
+      );
+      render();
+      return;
+    }
+
     const pickPenBtn = e.target.closest('[data-pick-pen-color]');
     if (pickPenBtn) {
-      const colId = pickPenBtn.dataset.pickPenColor;
+      const colId = state.paperColorMatch ? pickPenBtn.dataset.pickPenColor : 'blue';
       state.paperPenColorId = colId;
       const col = getInkColor(colId);
       document.querySelectorAll('.pen-color-btn').forEach((b) => {
@@ -4006,6 +4316,171 @@ function bindGlobalEvents() {
         showToast('🐚 Shell collected! +5 Shells');
         render();
       }
+      return;
+    }
+
+    // Games age-tier switcher (inside Games view)
+    const gamesAgeBtn = e.target.closest('[data-games-age]');
+    if (gamesAgeBtn) {
+      state.ageGroup = gamesAgeBtn.dataset.gamesAge;
+      state.track = 'diaspora';
+      saveState();
+      render();
+      return;
+    }
+
+    // 11-16 Explorer Games: mode switcher + Island Expedition Map + Ceylon Express Train
+    const expModeBtn = e.target.closest('[data-explorer-game-mode]');
+    if (expModeBtn) {
+      state.explorerGameMode = expModeBtn.dataset.explorerGameMode;
+      render();
+      return;
+    }
+
+    const expLandmark = e.target.closest('[data-exp-select-landmark]');
+    if (expLandmark) {
+      state.explorerLandmarkId = expLandmark.dataset.expSelectLandmark;
+      session.expDiscIndex = 0;
+      session.expTileBankForId = null;
+      session.expChosenIndices = [];
+      session.expChecked = null;
+      render();
+      return;
+    }
+
+    const expDiscTab = e.target.closest('[data-exp-disc-idx]');
+    if (expDiscTab) {
+      session.expDiscIndex = Number(expDiscTab.dataset.expDiscIdx);
+      session.expTileBankForId = null;
+      session.expChosenIndices = [];
+      session.expChecked = null;
+      render();
+      return;
+    }
+
+    const expTileAdd = e.target.closest('[data-exp-tile-add]');
+    if (expTileAdd && session.expChecked !== true) {
+      session.expChecked = null;
+      session.expChosenIndices.push(Number(expTileAdd.dataset.expTileAdd));
+      render();
+      return;
+    }
+
+    const expTileRem = e.target.closest('[data-exp-tile-remove]');
+    if (expTileRem && session.expChecked !== true) {
+      session.expChecked = null;
+      session.expChosenIndices.splice(Number(expTileRem.dataset.expTileRemove), 1);
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-exp-clear]')) {
+      session.expChosenIndices = [];
+      session.expChecked = null;
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-exp-check]')) {
+      const lm =
+        EXPLORER_MAP_LANDMARKS.find((l) => l.id === state.explorerLandmarkId) || EXPLORER_MAP_LANDMARKS[0];
+      const disc = lm.discoveries[session.expDiscIndex % lm.discoveries.length];
+      const attempt = session.expChosenIndices.map((i) => session.expTileBank[i]).join('');
+      const expected = disc.tiles.join('');
+      session.expChecked = attempt === expected;
+      if (session.expChecked) {
+        playDiscoveryChime();
+        if (!state.explorerDiscoveredIds.includes(disc.id)) {
+          state.explorerDiscoveredIds.push(disc.id);
+          awardXp(20, 20);
+          showToast(`🧭 Discovered ${disc.word}! +20 Shells`);
+        } else {
+          showToast(`🧭 Spot-on! ${disc.word} (${disc.english})`);
+        }
+        handleListenText({ sinhala: disc.word, phonetic: disc.phonetic });
+      }
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-exp-next-clue]')) {
+      const lmIdx = EXPLORER_MAP_LANDMARKS.findIndex((l) => l.id === state.explorerLandmarkId);
+      const lm = EXPLORER_MAP_LANDMARKS[lmIdx >= 0 ? lmIdx : 0];
+      if (session.expDiscIndex + 1 < lm.discoveries.length) {
+        session.expDiscIndex += 1;
+      } else {
+        const nextLm = EXPLORER_MAP_LANDMARKS[((lmIdx >= 0 ? lmIdx : 0) + 1) % EXPLORER_MAP_LANDMARKS.length];
+        state.explorerLandmarkId = nextLm.id;
+        session.expDiscIndex = 0;
+      }
+      session.expTileBankForId = null;
+      session.expChosenIndices = [];
+      session.expChecked = null;
+      render();
+      return;
+    }
+
+    const trainStopBtn = e.target.closest('[data-train-stop]');
+    if (trainStopBtn) {
+      state.trainStopIndex = Number(trainStopBtn.dataset.trainStop);
+      session.trainTileBankForId = null;
+      session.trainChosenIndices = [];
+      session.trainChecked = null;
+      render();
+      return;
+    }
+
+    const trainTileAdd = e.target.closest('[data-train-tile-add]');
+    if (trainTileAdd && session.trainChecked !== true) {
+      session.trainChecked = null;
+      session.trainChosenIndices.push(Number(trainTileAdd.dataset.trainTileAdd));
+      render();
+      return;
+    }
+
+    const trainTileRem = e.target.closest('[data-train-tile-remove]');
+    if (trainTileRem && session.trainChecked !== true) {
+      session.trainChecked = null;
+      session.trainChosenIndices.splice(Number(trainTileRem.dataset.trainTileRemove), 1);
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-train-clear]')) {
+      session.trainChosenIndices = [];
+      session.trainChecked = null;
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-train-check]')) {
+      const stop = CEYLON_TRAIN_STOPS[state.trainStopIndex % CEYLON_TRAIN_STOPS.length];
+      const attempt = session.trainChosenIndices.map((i) => session.trainTileBank[i]).join('');
+      const expected = stop.tiles.join('');
+      session.trainChecked = attempt === expected;
+      if (session.trainChecked) {
+        playTrainWhistle();
+        session.trainBoost = true;
+        if (!state.trainSolvedIds.includes(stop.id)) {
+          state.trainSolvedIds.push(stop.id);
+          awardXp(20, 20);
+          showToast(`🚂 All Aboard! +20 Shells at ${stop.station}!`);
+        } else {
+          showToast(`🚂 Spot-on! ${stop.word} (${stop.english})`);
+        }
+        handleListenText({ sinhala: stop.word, phonetic: stop.phonetic });
+      }
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-train-next-stop]')) {
+      state.trainStopIndex = (state.trainStopIndex + 1) % CEYLON_TRAIN_STOPS.length;
+      session.trainTileBankForId = null;
+      session.trainChosenIndices = [];
+      session.trainChecked = null;
+      session.trainBoost = true;
+      render();
       return;
     }
 
@@ -4375,3 +4850,4 @@ if ('speechSynthesis' in window) {
 bindGlobalEvents();
 render();
 syncKidsRanksFromJson();
+syncExplorerRanksFromJson();
