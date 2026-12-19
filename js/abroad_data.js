@@ -1,18 +1,8 @@
 // Curriculum, Illustrated SVG Art, History Quests, and Teacher Padmini Video Library
 // for the Learner track.
 
-export const SHELL_ICON_SVG = `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <defs>
-    <linearGradient id="shellGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FFF7ED"/>
-      <stop offset="55%" stop-color="#FDE68A"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
-    </linearGradient>
-  </defs>
-  <path d="M24 6 C12 6 6 16 8 28 C10 35 16 38 19 41 L29 41 C32 38 38 35 40 28 C42 16 36 6 24 6 Z" fill="url(#shellGrad)" stroke="#B45309" stroke-width="2.2" stroke-linejoin="round"/>
-  <path d="M24 8 L24 38 M16 10 L21 38 M32 10 L27 38 M11 16 L18 37 M37 16 L30 37" stroke="#D97706" stroke-width="1.8" stroke-linecap="round" opacity="0.75"/>
-  <rect x="18" y="38" width="12" height="5" rx="2.5" fill="#FBBF24" stroke="#B45309" stroke-width="1.8"/>
-</svg>`;
+export const KAHAVANU_ICON_SRC = 'UI%20objects/kahavanu-coin.png';
+export const KAHAVANU_ICON_HTML = `<img src="${KAHAVANU_ICON_SRC}" class="kahavanu-coin-img" alt="Kahavanu" />`;
 
 // 10 Kids Ranks from Kids game objects/ranks.json using the provided PNG icon objects
 export const KIDS_RANK_ICON_BASE = 'Kids%20game%20objects/';
@@ -52,7 +42,7 @@ export const AGE_GROUPS = [
     label: 'Ages 5–10',
     badge: 'Fully Gamified • Interactive',
     sinhalaTitle: 'පැටව් (Little Cubs)',
-    subtitle: 'Colorful pictures, Sinhala alphabet quests, Sri Lankan history stories & sticker rewards.',
+    subtitle: 'Sinhala alphabet quests for little cubs. Fun games and interactive learning.',
     pedagogy: 'Maximum Play: visual picture cards, tap-to-match games, simple word puzzles & letter tracing.'
   },
   {
@@ -60,14 +50,14 @@ export const AGE_GROUPS = [
     label: 'Ages 11–16',
     badge: 'Placeholder + Video Library',
     sinhalaTitle: 'ගවේෂකයෝ (Young Explorers)',
-    subtitle: 'Step-up your Sinhala with expedition Sri Lanka!',
+    subtitle: 'Step-up your Sinhala with Expedition Sri Lanka! Complete fun quests and earn gold coins.',
     pedagogy: 'Balanced Play & Study: Sinhala reading skills, island history quizzes & Teacher Padmini videos.'
   },
   {
     id: '17+',
     label: 'Ages 17+ / Advanced',
-    badge: "Teacher Padmini's Video Library",
-    sinhalaTitle: 'ප්‍රවීණ (Sinhala Mastery Academy)',
+    badge: "Includes Teacher Padmini's Lessons",
+    sinhalaTitle: 'අපේ සිංහල පන්තිය (Sinhala Academy)',
     subtitle: 'Dedicated video course library from Sinhalese teacher Padmini for deep fluency & culture.',
     pedagogy: 'Guided Video Curriculum: spoken vs. written Sinhala, literature, chronicles & heritage discussions.'
   }

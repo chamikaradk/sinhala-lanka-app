@@ -8,15 +8,15 @@ import {
   EXPLORER_MAP_LANDMARKS,
   CEYLON_TRAIN_STOPS,
   KIDS_SVG_ART,
-  SHELL_ICON_SVG
-} from './abroad_data.js?v=25';
+  KAHAVANU_ICON_HTML
+} from './abroad_data.js?v=29';
 import {
   playGameCatchTone,
   playGameBumpTone,
   playTrainWhistle,
   playDiscoveryChime,
   playSandSuccessChime
-} from './audio.js?v=25';
+} from './audio.js?v=27';
 
 function escapeHtml(str) {
   return String(str)
@@ -327,7 +327,7 @@ export function initRiverRaftGame({ state, rankIconUrl, onWordSolved, onSpeakWor
         spawnSplash(boatX + 40, boatY - 24, '#34d399', 18);
         showRiverFeedback(
           'ok',
-          `<strong>Niyamai! +15 🐚 Shells!</strong> You caught <span class="sinhala-text" style="font-size:20px;font-weight:700">${escapeHtml(w.word)}</span> (${escapeHtml(w.phonetic)} — ${escapeHtml(w.meaning)})!`
+          `<strong>Niyamai! +15 ${KAHAVANU_ICON_HTML} Kahavanu!</strong> You caught <span class="sinhala-text" style="font-size:20px;font-weight:700">${escapeHtml(w.word)}</span> (${escapeHtml(w.phonetic)} — ${escapeHtml(w.meaning)})!`
         );
         if (typeof onWordSolved === 'function') onWordSolved(w);
         if (typeof onSpeakWord === 'function') onSpeakWord(w);
@@ -953,7 +953,7 @@ export function renderIslandExpeditionView(state, expSession) {
               ${expSession.chosenIndices.length !== activeDisc.tiles.length ? 'disabled' : ''}
               type="button"
             >
-              ${isAlreadyFound ? 'Check Again ✨' : 'Unlock Discovery (+20 🐚)'}
+              ${isAlreadyFound ? 'Check Again ✨' : `Unlock Discovery (+20 ${KAHAVANU_ICON_HTML})`}
             </button>
           </div>
 
@@ -963,7 +963,7 @@ export function renderIslandExpeditionView(state, expSession) {
             <div class="feedback-banner ${expSession.checked ? 'ok' : 'err'}" style="margin-top:14px">
               ${
                 expSession.checked
-                  ? `<strong>🧭 Discovered! ${isAlreadyFound ? '' : '+20 🐚 Shells!'}</strong> <span class="sinhala-text" style="font-size:19px;font-weight:700">${escapeHtml(chosenWord)}</span> (${escapeHtml(activeDisc.phonetic)}) = <strong>${escapeHtml(activeDisc.english)}</strong>.<div style="margin-top:6px;font-size:13px">✨ <em>Sri Lanka Field Note:</em> ${escapeHtml(activeDisc.fact)}</div>`
+                  ? `<strong>🧭 Discovered! ${isAlreadyFound ? '' : `+20 ${KAHAVANU_ICON_HTML} Kahavanu!`}</strong> <span class="sinhala-text" style="font-size:19px;font-weight:700">${escapeHtml(chosenWord)}</span> (${escapeHtml(activeDisc.phonetic)}) = <strong>${escapeHtml(activeDisc.english)}</strong>.<div style="margin-top:6px;font-size:13px">✨ <em>Sri Lanka Field Note:</em> ${escapeHtml(activeDisc.fact)}</div>`
                   : `<strong>Not quite!</strong> Listen to <em>${escapeHtml(activeDisc.phonetic)}</em> and assemble <span class="sinhala-text" style="font-size:18px;font-weight:700">${escapeHtml(activeDisc.word)}</span>.`
               }
             </div>
@@ -1079,7 +1079,7 @@ export function renderCeylonTrainView(state, trainSession) {
             ${trainSession.chosenIndices.length !== stop.tiles.length ? 'disabled' : ''}
             type="button"
           >
-            ${isSolved ? 'Check Again 🚂' : 'Blow Whistle & Depart (+20 🐚)'}
+            ${isSolved ? 'Check Again 🚂' : `Blow Whistle & Depart (+20 ${KAHAVANU_ICON_HTML})`}
           </button>
         </div>
 
@@ -1089,7 +1089,7 @@ export function renderCeylonTrainView(state, trainSession) {
           <div class="feedback-banner ${trainSession.checked ? 'ok' : 'err'}" style="margin-top:14px">
             ${
               trainSession.checked
-                ? `<strong>🚂 All Aboard! ${isSolved ? '' : '+20 🐚 Shells!'}</strong> <span class="sinhala-text" style="font-size:20px;font-weight:700">${escapeHtml(stop.word)}</span> (${escapeHtml(stop.phonetic)}) means <strong>${escapeHtml(stop.english)}</strong>!<div style="margin-top:6px;font-size:13px">🗺️ <em>Sri Lanka Note:</em> ${escapeHtml(stop.fact)}</div>`
+                ? `<strong>🚂 All Aboard! ${isSolved ? '' : `+20 ${KAHAVANU_ICON_HTML} Kahavanu!`}</strong> <span class="sinhala-text" style="font-size:20px;font-weight:700">${escapeHtml(stop.word)}</span> (${escapeHtml(stop.phonetic)}) means <strong>${escapeHtml(stop.english)}</strong>!<div style="margin-top:6px;font-size:13px">🗺️ <em>Sri Lanka Note:</em> ${escapeHtml(stop.fact)}</div>`
                 : `<strong>Almost!</strong> Listen to <em>${escapeHtml(stop.phonetic)}</em> and build <span class="sinhala-text" style="font-size:18px;font-weight:700">${escapeHtml(stop.word)}</span>.`
             }
           </div>

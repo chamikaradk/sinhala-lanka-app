@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#143d3a">
+<title>Discover Sri Lanka · District Puzzle</title>
+<link rel="stylesheet" href="styles.css">
+<script src="district-data.js" defer></script>
+<script src="game.js" defer></script>
+</head>
+<body>
+<div class="slp-app" id="sl-district-puzzle">
+  <header class="slp-top">
+    <div class="slp-brand"><span class="slp-brand-symbol" aria-hidden="true">ආ</span><span><strong>Ayubowan</strong><small>SINHALA STUDIO</small></span></div>
+    <div class="slp-top-tools"><button id="slp-sound" class="slp-sound" type="button" aria-label="Reward sound" aria-pressed="true"><span aria-hidden="true">♫</span> <span id="slp-sound-label">Sound on</span></button><a class="slp-how" href="#slp-instructions" id="slp-help-btn">How to play <span aria-hidden="true">?</span></a></div>
+  </header>
+  <div class="slp-heading">
+    <div>
+      <p class="slp-kicker">Sri Lankan geography</p>
+      <h1>Discover Sri Lanka<span>.</span></h1>
+      <p class="slp-intro">Fit the island together, one district at a time.</p>
+    </div>
+    <div class="slp-actions">
+      <label class="slp-mode">Difficulty <select id="slp-mode"><option value="explorer">Explorer</option><option value="master">Master</option></select></label>
+      <button class="slp-button slp-reset" id="slp-reset" type="button"><span aria-hidden="true">↻</span> Restart</button>
+    </div>
+  </div>
+  <section class="slp-stats" aria-label="Game progress">
+    <div class="slp-stat slp-progress-stat"><div class="slp-stat-top"><span>Island completed</span><strong><span id="slp-count">0</span><small>/25</small></strong></div><div class="slp-progress" role="progressbar" aria-label="Districts placed" aria-valuemin="0" aria-valuemax="25" aria-valuenow="0" id="slp-progress"><div id="slp-progress-fill"></div></div></div>
+    <div class="slp-stat"><span>Time</span><strong id="slp-timer">00:00</strong></div>
+    <div class="slp-stat"><span>XP earned</span><strong class="slp-xp"><span id="slp-xp">0</span><small> XP</small></strong></div>
+  </section>
+  <main class="slp-layout">
+    <section class="slp-board-panel" aria-label="Sri Lanka puzzle board">
+      <div class="slp-board-top"><div class="slp-board-title"><span class="slp-dot"></span> <span id="slp-board-message">Choose a district to begin</span></div><div class="slp-board-actions"><button type="button" class="slp-board-btn" id="slp-reference" aria-pressed="false"><span aria-hidden="true">◉</span> Reference</button><button type="button" class="slp-board-btn slp-hint" id="slp-hint"><span aria-hidden="true">✦</span> Hint</button></div></div>
+      <div id="slp-board" class="slp-board" data-mode="explorer">
+        <div class="slp-compass" aria-hidden="true"><span>N</span><i></i><small>S</small></div>
+        <svg id="slp-map" role="group" aria-label="Sri Lanka district placement board" viewBox="0 0 640 1040" xmlns="http://www.w3.org/2000/svg">
+          <defs id="slp-defs"></defs>
+          <g id="slp-shadow" pointer-events="none"></g>
+          <g id="slp-targets"></g>
+          <g id="slp-labels" pointer-events="none" aria-hidden="true"></g>
+        </svg>
+        <div class="slp-sea-name" aria-hidden="true">INDIAN OCEAN</div>
+        <div id="slp-loading" class="slp-loading">Preparing the island…</div>
+      </div>
+      <div class="slp-board-footer"><div class="slp-instruction" id="slp-status" role="status" aria-live="polite">Select or drag a district from the tray, then place it on the map.</div><span class="slp-micro">25 districts · 9 provinces</span></div>
+    </section>
+    <aside class="slp-tray" aria-label="Puzzle piece tray">
+      <div class="slp-tray-heading"><div><h2>District pieces</h2><p><span id="slp-remaining">25</span> remaining</p></div><button id="slp-shuffle" class="slp-icon-btn" type="button" aria-label="Shuffle remaining pieces" title="Shuffle">⤨</button></div>
+      <div class="slp-selected" id="slp-selected"><div class="slp-selected-icon" aria-hidden="true">✧</div><div><strong>Pick a piece</strong><p>Drag it to the matching shape, or tap to select.</p></div></div>
+      <div class="slp-search-wrap"><label for="slp-search" class="slp-sr-only">Find a district</label><span aria-hidden="true">⌕</span><input id="slp-search" type="search" placeholder="Find a district…" autocomplete="off"></div>
+      <div class="slp-grid" id="slp-grid" aria-label="Remaining district pieces"></div>
+      <div class="slp-tray-bottom"><span aria-hidden="true">✦</span> +10 XP per district · hints earn +8 XP</div>
+    </aside>
+  </main>
+  <footer class="slp-credit">District outlines: Survey Department of Sri Lanka / OCHA via geoBoundaries · simplified for play. Landmarks are illustrated within their correct districts; artwork is not to scale.</footer>
+  <dialog class="slp-reference-dialog" id="slp-reference-preview" aria-labelledby="slp-preview-title" aria-describedby="slp-preview-description">
+    <button type="button" class="slp-preview-close" id="slp-preview-close" aria-label="Close landmark preview" autofocus>×</button>
+    <div class="slp-preview-layout">
+      <div class="slp-preview-art" id="slp-preview-art" role="img"></div>
+      <div class="slp-preview-copy">
+        <div class="slp-preview-meta"><p class="slp-preview-region" id="slp-preview-district"></p><span id="slp-preview-earned" class="slp-preview-earned" hidden></span></div>
+        <p class="slp-preview-alert">Destination alert!</p>
+        <h2 id="slp-preview-title"></h2>
+        <p class="slp-preview-description" id="slp-preview-description"></p>
+        <h3>Fun facts</h3>
+        <ul class="slp-preview-facts" id="slp-preview-facts"></ul>
+        <div class="slp-preview-food" id="slp-preview-food" hidden><strong>Flavor alert</strong><p id="slp-preview-food-text"></p></div>
+      </div>
+    </div>
+  </dialog>
+  <dialog class="slp-dialog" id="slp-instructions">
+    <button class="slp-dialog-x" data-close="slp-instructions" aria-label="Close instructions">×</button>
+    <h2>How to play</h2>
+    <ol><li>Choose any district piece from the tray.</li><li>Drag it onto the outline, or tap the piece and then the matching district on the map.</li><li>Use Hint to highlight its position. In Explorer mode, Reference reveals the completed image. In either difficulty, Reference lets you double-click or double-tap an unplaced piece to explore its artwork and fun facts. Once placed, click or tap a district to explore it at any time. Move the pointer outside the preview to close it, or use the close button.</li><li>Each correct placement opens the same enlarged district card, with a destination, fun facts, XP earned, and a regional food suggestion where available. Each landmark illustration belongs to its featured district, rather than marking an exact street location.</li><li>Complete all 25 districts to earn a 50 XP bonus.</li></ol>
+    <p><strong>Explorer:</strong> outlines only. <strong>Master:</strong> solid island silhouette; artwork becomes visible only when a district is placed, even with Reference on. Click a successfully placed district to revisit its landmark and fun facts, with Reference on or off. An unplaced district cannot be explored with Reference off. Use Sound to mute the reward chimes. Keyboard: Tab to a piece or map region; press Enter or Space to select/place or explore a placed district. With Reference on, press Shift+Enter to preview an unplaced district.</p>
+    <button class="slp-primary" data-close="slp-instructions">Let's explore</button>
+  </dialog>
+  <dialog class="slp-dialog" id="slp-confirm">
+    <h2>Restart this puzzle?</h2><p>Your current puzzle progress and timer will be cleared.</p>
+    <div class="slp-dialog-buttons"><button class="slp-button" data-close="slp-confirm">Keep playing</button><button class="slp-primary" id="slp-restart-confirm">Restart</button></div>
+  </dialog>
+  <dialog class="slp-dialog slp-win" id="slp-win">
+    <div class="slp-win-symbol" aria-hidden="true">✦</div>
+    <h2>Island complete!</h2><p id="slp-win-text"></p>
+    <div class="slp-win-metrics"><div><span>Districts</span><strong>25 / 25</strong></div><div><span>Time</span><strong id="slp-win-time">00:00</strong></div><div><span>XP</span><strong id="slp-win-xp">300</strong></div></div>
+    <div class="slp-dialog-buttons"><button class="slp-button" data-close="slp-win">View island</button><button class="slp-primary" id="slp-play-again">Play again</button></div>
+  </dialog>
+</div>
+</body>
+</html>

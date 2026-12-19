@@ -196,12 +196,26 @@ body {
   align-items: center;
   gap: 7px;
   background: var(--saffron-light);
-  border: 1px solid #f2d8ac;
+  border: 1.5px solid #e9c47c;
   color: #8b5206;
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
+  font-family: inherit;
   font-size: 12.5px;
   font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.stats-pill:hover {
+  background: #fdecc8;
+  border-color: #d98a1e;
+  box-shadow: 0 4px 12px rgba(217, 138, 30, 0.22);
+  transform: translateY(-1px);
+}
+
+.stats-pill:active {
+  transform: scale(0.98);
 }
 
 .stats-pill .divider {
@@ -1272,6 +1286,211 @@ canvas#script-canvas {
   margin: 0;
 }
 
+/* Kahavanu & User Stats Modal */
+.stats-modal-card {
+  max-width: 640px;
+}
+
+.kahavanu-lore-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1.5px solid #eab308;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.kahavanu-lore-coin {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  box-shadow: 0 6px 14px rgba(180, 83, 9, 0.25);
+}
+
+.kahavanu-lore-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #b45309;
+  margin-bottom: 2px;
+}
+
+.kahavanu-lore-box h3 {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  margin: 0 0 6px;
+  color: #451a03;
+}
+
+.kahavanu-lore-box p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #5c3416;
+  line-height: 1.55;
+}
+
+.stats-balance-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #0f5132 0%, #166534 100%);
+  color: #fff;
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+
+.stats-balance-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stats-balance-coin {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.stats-balance-label {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.stats-balance-num {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.stats-balance-next {
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: #fef3c7;
+}
+
+.stats-ranks-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stats-rank-mini {
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 11px 12px;
+}
+
+.stats-rank-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.stats-rank-head img {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1.5px solid #fbbf24;
+  object-fit: contain;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.stats-rank-head small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.stats-rank-head strong {
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.stats-mini-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.stats-mini-bar > div {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0f5132, #f59e0b);
+}
+
+.stats-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stats-metric-tile {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 13px;
+  padding: 11px 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.stats-metric-tile .sm-icon {
+  font-size: 20px;
+}
+
+.stats-metric-tile strong {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  color: var(--emerald);
+  line-height: 1.2;
+}
+
+.stats-metric-tile span:last-child {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .kahavanu-lore-box {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .stats-ranks-row {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Toast */
 .toast {
   position: fixed;
@@ -1433,23 +1652,63 @@ canvas#script-canvas {
 
 /* Kids 5-10 Playful HUD */
 .kids-hero {
-  background: linear-gradient(135deg, #0d9488 0%, #0f5132 55%, #166534 100%);
+  background:
+    linear-gradient(
+      95deg,
+      rgba(6, 32, 24, 0.76) 0%,
+      rgba(6, 32, 24, 0.54) 48%,
+      rgba(6, 32, 24, 0.22) 100%
+    ),
+    url('UI%20objects/kids-hero-backdrop.jpg') right center / cover no-repeat;
   color: #fff;
   border-radius: var(--radius-lg);
-  padding: 24px 26px;
+  padding: 28px 28px;
   margin-bottom: 22px;
-  box-shadow: var(--shadow-md);
+  box-shadow: 0 16px 36px rgba(10, 42, 30, 0.22);
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: 20px;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 22px;
   align-items: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.kids-hero h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.16;
+  margin: 0 0 10px;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.52);
+}
+
+.kids-hero p {
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+
+.kids-hero .hero-badge {
+  background: rgba(6, 32, 24, 0.58);
+  backdrop-filter: blur(8px);
+  border-color: rgba(254, 243, 199, 0.34);
+  color: #fef3c7;
+}
+
+.kids-hero .btn-outline-light {
+  background: rgba(6, 32, 24, 0.52);
+  backdrop-filter: blur(8px);
+  border-color: rgba(255, 255, 255, 0.44);
+}
+
+.kids-hero .btn-outline-light:hover {
+  background: rgba(6, 32, 24, 0.72);
 }
 
 .kids-rank-box {
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(7, 34, 24, 0.7);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(254, 243, 199, 0.32);
   border-radius: var(--radius-md);
   padding: 16px 18px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
 }
 
 .kids-stars-row {
@@ -1509,24 +1768,38 @@ canvas#script-canvas {
 }
 
 .shell-inline-icon {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   display: inline-flex;
   flex-shrink: 0;
 }
 
 .shell-pill-icon {
-  width: 15px;
-  height: 15px;
+  width: 19px;
+  height: 19px;
   display: inline-flex;
-  vertical-align: -2px;
+  vertical-align: -3px;
 }
 
 .shell-inline-icon svg,
-.shell-pill-icon svg {
+.shell-pill-icon svg,
+.shell-inline-icon img,
+.shell-pill-icon img {
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
   display: block;
+}
+
+.kahavanu-coin-img {
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.24em;
+  display: inline-block;
+  object-fit: contain;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .rank-progress-wrap {
@@ -1866,6 +2139,55 @@ canvas#script-canvas {
   align-items: center;
 }
 
+.explorers-hero {
+  background:
+    linear-gradient(
+      98deg,
+      rgba(13, 21, 46, 0.82) 0%,
+      rgba(17, 29, 58, 0.58) 46%,
+      rgba(13, 27, 36, 0.24) 100%
+    ),
+    url('UI%20objects/young-explorers-backdrop.jpg') right center / cover no-repeat;
+  padding: 28px 28px;
+  box-shadow: 0 16px 36px rgba(15, 23, 52, 0.28);
+  position: relative;
+  overflow: hidden;
+}
+
+.explorers-hero h1 {
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.16;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+.explorers-hero p {
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.58);
+}
+
+.explorers-hero .hero-badge {
+  background: rgba(15, 23, 52, 0.62);
+  backdrop-filter: blur(8px);
+  border-color: rgba(254, 243, 199, 0.36);
+  color: #fef3c7;
+}
+
+.explorers-hero .btn-outline-light {
+  background: rgba(15, 23, 52, 0.54);
+  backdrop-filter: blur(8px);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.explorers-hero .btn-outline-light:hover {
+  background: rgba(15, 23, 52, 0.74);
+}
+
+.explorers-hero .older-achievement-box {
+  background: rgba(13, 22, 46, 0.72);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(254, 243, 199, 0.3);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26);
+}
+
 .older-achievement-box {
   background: rgba(255, 255, 255, 0.13);
   border: 1px solid rgba(255, 255, 255, 0.24);
@@ -1947,6 +2269,18 @@ canvas#script-canvas {
 @media (max-width: 860px) {
   .teacher-banner-grid {
     grid-template-columns: 1fr;
+  }
+
+  .explorers-hero {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(13, 21, 46, 0.8) 0%,
+        rgba(17, 29, 58, 0.54) 48%,
+        rgba(13, 27, 36, 0.36) 100%
+      ),
+      url('UI%20objects/young-explorers-backdrop.jpg') 72% center / cover no-repeat;
+    padding: 24px 20px;
   }
 }
 
@@ -2056,6 +2390,15 @@ canvas#script-canvas {
 
   .kids-hero {
     grid-template-columns: 1fr;
+    background:
+      linear-gradient(
+        180deg,
+        rgba(6, 32, 24, 0.76) 0%,
+        rgba(6, 32, 24, 0.52) 48%,
+        rgba(6, 32, 24, 0.34) 100%
+      ),
+      url('UI%20objects/kids-hero-backdrop.jpg') 72% center / cover no-repeat;
+    padding: 24px 20px;
   }
 }
 
@@ -2903,27 +3246,27 @@ canvas#script-canvas {
 
 /* Authentic Wooden වැලිපිල්ල Board */
 .welipilla-board-wrap {
-  max-width: 720px;
+  max-width: 520px;
   margin: 0 auto 18px;
 }
 
 .welipilla-wood-frame {
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 215, 160, 0.04) 0px,
-      rgba(255, 215, 160, 0.04) 3px,
-      transparent 3px,
-      transparent 9px
+    linear-gradient(
+      145deg,
+      rgba(36, 18, 6, 0.18) 0%,
+      rgba(22, 10, 3, 0.08) 50%,
+      rgba(20, 8, 2, 0.36) 100%
     ),
-    linear-gradient(145deg, #7c451e 0%, #5a3012 52%, #43210b 100%);
-  border: 2px solid #3a1c08;
+    url('UI%20objects/welipilla-teak-wood.jpg') center / cover no-repeat;
+  border: 2px solid #351907;
   border-radius: 22px;
-  padding: 14px 16px 12px;
+  padding: 15px 17px 13px;
   box-shadow:
-    0 18px 34px rgba(67, 33, 11, 0.26),
-    inset 0 2px 2px rgba(255, 218, 165, 0.25),
-    inset 0 -3px 6px rgba(25, 10, 2, 0.45);
+    0 20px 38px rgba(45, 22, 7, 0.32),
+    0 4px 10px rgba(45, 22, 7, 0.18),
+    inset 0 2px 3px rgba(255, 224, 178, 0.35),
+    inset 0 -3px 7px rgba(20, 8, 2, 0.55);
 }
 
 .welipilla-plaque {
@@ -2932,32 +3275,33 @@ canvas#script-canvas {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
-  padding: 0 4px;
+  padding: 0 5px;
   color: #fde68a;
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
+  text-shadow: 0 1px 4px rgba(18, 7, 1, 0.72);
 }
 
 .welipilla-plaque .sinhala-text {
-  font-size: 16px;
+  font-size: 16.5px;
   color: #fef3c7;
 }
 
 .welipilla-canvas-bed {
   border-radius: 14px;
-  padding: 3px;
-  background: #361907;
+  padding: 4px;
+  background: linear-gradient(145deg, #2b1305 0%, #4d260e 100%);
   box-shadow:
-    inset 0 6px 14px rgba(20, 8, 1, 0.6),
-    0 1px 0 rgba(255, 216, 168, 0.22);
+    inset 0 6px 16px rgba(15, 6, 1, 0.72),
+    0 1px 0 rgba(255, 224, 178, 0.28);
   overflow: hidden;
 }
 
 #sand-tray-canvas {
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 10 / 9;
   display: block;
   border-radius: 11px;
   touch-action: none;
@@ -2974,7 +3318,7 @@ canvas#script-canvas {
 }
 
 .sand-actions-row {
-  max-width: 720px;
+  max-width: 520px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -2990,7 +3334,7 @@ canvas#script-canvas {
 }
 
 .sand-feedback {
-  max-width: 720px;
+  max-width: 520px;
   margin: 14px auto 0;
   padding: 13px 16px;
   border-radius: 14px;
@@ -3833,5 +4177,305 @@ canvas#script-canvas {
 @media (max-width: 900px) {
   .explorer-map-layout {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== SECTION COINS & BADGE UNLOCK CELEBRATION MODAL ==================== */
+
+.stats-rank-coins {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #92400e;
+  margin-top: 2px;
+}
+
+#badge-unlock-modal,
+#stats-modal {
+  z-index: 260;
+}
+
+.badge-unlock-card {
+  position: relative;
+  max-width: 460px;
+  width: 92%;
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px 22px 20px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(254, 243, 199, 0.92) 0%, rgba(255, 255, 255, 0.98) 56%),
+    #ffffff;
+  border: 2px solid #f59e0b;
+  box-shadow:
+    0 24px 60px rgba(15, 23, 42, 0.32),
+    0 0 0 6px rgba(251, 191, 36, 0.18);
+  animation: badgeCardPop 0.42s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+@keyframes badgeCardPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.badge-unlock-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+}
+
+.badge-confetti-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -16px;
+  border-radius: 3px;
+  opacity: 0.92;
+  animation-name: confettiFall;
+  animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(440px) rotate(calc(var(--rot, 180deg) + 320deg)) scale(0.85);
+    opacity: 0;
+  }
+}
+
+.badge-unlock-body {
+  position: relative;
+  z-index: 2;
+}
+
+.badge-unlock-pill {
+  display: inline-block;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: rgba(15, 81, 50, 0.1);
+  border: 1px solid rgba(15, 81, 50, 0.22);
+  color: var(--emerald);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  margin-bottom: 10px;
+}
+
+.badge-unlock-stage {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  margin: 2px auto 10px;
+  display: grid;
+  place-items: center;
+}
+
+.badge-unlock-glow {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.62) 0%, rgba(245, 158, 11, 0.16) 52%, transparent 72%);
+  animation: badgeGlowPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes badgeGlowPulse {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+.badge-unlock-emblem {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  border-radius: 24px;
+  background: #ffffff;
+  border: 3px solid #f59e0b;
+  box-shadow: 0 14px 28px rgba(180, 83, 9, 0.26);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 4px;
+  animation: badgeEmblemBounce 0.62s cubic-bezier(0.22, 1.35, 0.36, 1) 0.1s both;
+}
+
+.badge-unlock-emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.1);
+}
+
+.badge-unlock-emblem.is-explorer img {
+  transform: scale(1.03);
+}
+
+@keyframes badgeEmblemBounce {
+  0% {
+    transform: scale(0.45) rotate(-10deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.08) rotate(3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.badge-unlock-kicker {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #b45309;
+  margin-bottom: 4px;
+}
+
+.badge-unlock-body h2 {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  color: var(--ink);
+  margin: 0 0 6px;
+  line-height: 1.2;
+}
+
+.badge-unlock-greeting {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--emerald);
+}
+
+.badge-unlock-desc {
+  margin: 0 auto 14px;
+  max-width: 380px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.badge-unlock-desc .kahavanu-coin-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+.badge-unlock-next {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
+  border-radius: 12px;
+  padding: 8px 13px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.badge-unlock-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ==================== SRI LANKA 25-DISTRICT JIGSAW EMBED (11-16 & 17+) ==================== */
+
+.district-puzzle-shell {
+  background: #f5f4ec;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+.district-puzzle-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  background: linear-gradient(90deg, #123c31 0%, #1b4d3e 100%);
+  color: #fef3c7;
+  border-bottom: 1px solid rgba(254, 243, 199, 0.18);
+}
+
+.district-puzzle-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.district-puzzle-badge {
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(254, 243, 199, 0.28);
+}
+
+.district-puzzle-reward {
+  color: rgba(254, 243, 199, 0.94);
+  font-weight: 600;
+}
+
+.district-puzzle-reward .kahavanu-coin-icon {
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+}
+
+.district-puzzle-topbar .ghost-btn-sm {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.3);
+  text-decoration: none;
+}
+
+.district-puzzle-topbar .ghost-btn-sm:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.district-puzzle-iframe {
+  width: 100%;
+  height: 920px;
+  border: 0;
+  display: block;
+  background: #f5f4ec;
+}
+
+@media (max-width: 720px) {
+  .district-puzzle-iframe {
+    height: 1120px;
   }
 }

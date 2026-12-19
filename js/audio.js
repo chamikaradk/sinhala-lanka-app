@@ -279,29 +279,91 @@ export function speakSinhala({ sinhala, phonetic = '', syllables = [], slow = fa
   return siVoice ? 'native' : 'phonetic';
 }
 
-// ==================== SAND TRAY (වැලිපිල්ල) SOUND ENGINE ====================
+// ==================== SAND TRAY (වැලිපිල්ල) NATURAL GRANULAR SOUND ENGINE ====================
 
-let sandNoiseBuffer = null;
+let sandBedBuffer = null;
+let sandGrainBuffer = null;
 let sandNodes = null;
 let sandIdleTimer = null;
+let lastGrainTime = 0;
 
 function ensureSandNoiseBuffer(ctx) {
-  if (sandNoiseBuffer && sandNoiseBuffer.sampleRate === ctx.sampleRate) {
-    return sandNoiseBuffer;
+  if (sandBedBuffer && sandBedBuffer.sampleRate === ctx.sampleRate) {
+    return sandBedBuffer;
   }
   const length = ctx.sampleRate * 2;
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
-  let last = 0;
+  // Warm pink/brown-leaning soft sand-bed shifting noise (no harsh digital hiss)
+  let b0 = 0, b1 = 0, b2 = 0;
   for (let i = 0; i < length; i++) {
-    const white = Math.random() * 2 - 1;
-    // Blend fine high-frequency grit with subtle grain clusters
-    const grain = Math.random() < 0.035 ? (Math.random() * 2 - 1) * 1.45 : 0;
-    last = last * 0.35 + white * 0.65;
-    data[i] = Math.max(-1, Math.min(1, last * 0.72 + grain * 0.28));
+    const w = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + w * 0.029;
+    b1 = 0.985 * b1 + w * 0.032;
+    b2 = 0.950 * b2 + w * 0.048;
+    const pink = (b0 + b1 + b2 + w * 0.08) * 1.9;
+    data[i] = Math.max(-1, Math.min(1, pink));
   }
-  sandNoiseBuffer = buffer;
+  sandBedBuffer = buffer;
   return buffer;
+}
+
+function ensureSandGrainBuffer(ctx) {
+  if (sandGrainBuffer && sandGrainBuffer.sampleRate === ctx.sampleRate) {
+    return sandGrainBuffer;
+  }
+  // Sparse crisp micro-impulses simulating dry quartz grains slipping against each other
+  const length = Math.floor(ctx.sampleRate * 0.6);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let prev = 0;
+  for (let i = 0; i < length; i++) {
+    const isHit = Math.random() < 0.09;
+    const impulse = isHit ? (Math.random() * 2 - 1) * (0.45 + Math.random() * 0.55) : (Math.random() * 2 - 1) * 0.08;
+    // Slight differentiation emphasizes crisp dry grain edges
+    const val = impulse - prev * 0.45;
+    prev = impulse;
+    data[i] = Math.max(-1, Math.min(1, val));
+  }
+  sandGrainBuffer = buffer;
+  return buffer;
+}
+
+function triggerSandGrainBurst(ctx, normSpeed) {
+  const now = ctx.currentTime;
+  if (now - lastGrainTime < 0.022) return;
+  lastGrainTime = now;
+
+  // Fire 2 staggered tiny granular sand-crunch micro-bursts for organic beach-sand grit
+  const burstCount = normSpeed > 0.45 ? 3 : 2;
+  const grainBuf = ensureSandGrainBuffer(ctx);
+
+  for (let i = 0; i < burstCount; i++) {
+    const startAt = now + i * (0.008 + Math.random() * 0.012);
+    const dur = 0.018 + Math.random() * 0.024;
+    const src = ctx.createBufferSource();
+    src.buffer = grainBuf;
+    src.playbackRate.setValueAtTime(0.85 + Math.random() * 0.45, startAt);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    // Natural dry silica grain resonance cluster (2.6–5.6 kHz)
+    bp.frequency.setValueAtTime(2600 + Math.random() * 2600 + normSpeed * 600, startAt);
+    bp.Q.setValueAtTime(1.6 + Math.random() * 1.4, startAt);
+
+    const g = ctx.createGain();
+    const peak = (0.032 + normSpeed * 0.07) * (0.75 + Math.random() * 0.4);
+    g.gain.setValueAtTime(0.0001, startAt);
+    g.gain.linearRampToValueAtTime(peak, startAt + dur * 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+
+    const offset = Math.random() * Math.max(0.05, grainBuf.duration - dur - 0.02);
+    src.start(startAt, offset, dur + 0.01);
+  }
 }
 
 export function startSandScratch() {
@@ -309,29 +371,30 @@ export function startSandScratch() {
   if (!ctx) return;
   if (sandNodes) return;
 
+  // Warm low-mid shifting sand-bed layer (feels like pushing sand over wood)
   const src = ctx.createBufferSource();
   src.buffer = ensureSandNoiseBuffer(ctx);
   src.loop = true;
 
-  const hp = ctx.createBiquadFilter();
-  hp.type = 'highpass';
-  hp.frequency.setValueAtTime(850, ctx.currentTime);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(1400, ctx.currentTime);
 
   const bp = ctx.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.frequency.setValueAtTime(2200, ctx.currentTime);
-  bp.Q.setValueAtTime(1.3, ctx.currentTime);
+  bp.frequency.setValueAtTime(720, ctx.currentTime);
+  bp.Q.setValueAtTime(0.85, ctx.currentTime);
 
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, ctx.currentTime);
 
-  src.connect(hp);
-  hp.connect(bp);
+  src.connect(lp);
+  lp.connect(bp);
   bp.connect(gain);
   gain.connect(ctx.destination);
   src.start();
 
-  sandNodes = { src, hp, bp, gain };
+  sandNodes = { src, lp, bp, gain };
 }
 
 export function updateSandScratch(speedPxPerFrame = 4) {
@@ -341,19 +404,25 @@ export function updateSandScratch(speedPxPerFrame = 4) {
   if (!sandNodes) return;
 
   const now = ctx.currentTime;
-  const norm = Math.max(0, Math.min(1, speedPxPerFrame / 18));
-  const targetGain = norm > 0.03 ? 0.045 + norm * 0.2 : 0.0001;
-  const targetFreq = 1650 + norm * 1750;
+  const norm = Math.max(0, Math.min(1, speedPxPerFrame / 16));
+  // Warm shifting sand body underneath
+  const targetGain = norm > 0.03 ? 0.04 + norm * 0.14 : 0.0001;
+  const targetFreq = 580 + norm * 520;
 
-  sandNodes.gain.gain.setTargetAtTime(targetGain, now, 0.025);
-  sandNodes.bp.frequency.setTargetAtTime(targetFreq, now, 0.03);
+  sandNodes.gain.gain.setTargetAtTime(targetGain, now, 0.03);
+  sandNodes.bp.frequency.setTargetAtTime(targetFreq, now, 0.035);
+
+  // Layer discrete dry quartz grain collisions driven by real finger movement
+  if (norm > 0.04) {
+    triggerSandGrainBurst(ctx, norm);
+  }
 
   clearTimeout(sandIdleTimer);
   sandIdleTimer = setTimeout(() => {
     if (sandNodes && audioCtx) {
       sandNodes.gain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.035);
     }
-  }, 90);
+  }, 85);
 }
 
 export function stopSandScratch() {
@@ -385,20 +454,21 @@ export function playSandSmoothSound() {
   if (!ctx) return;
 
   const now = ctx.currentTime;
+  // Layer 1: Warm wooden-bar sweeping through sand bed
   const src = ctx.createBufferSource();
   src.buffer = ensureSandNoiseBuffer(ctx);
   src.loop = true;
 
   const bp = ctx.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.Q.setValueAtTime(1.1, now);
-  bp.frequency.setValueAtTime(1100, now);
-  bp.frequency.exponentialRampToValueAtTime(2600, now + 0.22);
-  bp.frequency.exponentialRampToValueAtTime(900, now + 0.48);
+  bp.Q.setValueAtTime(0.95, now);
+  bp.frequency.setValueAtTime(620, now);
+  bp.frequency.exponentialRampToValueAtTime(1150, now + 0.2);
+  bp.frequency.exponentialRampToValueAtTime(520, now + 0.48);
 
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.001, now);
-  gain.gain.exponentialRampToValueAtTime(0.18, now + 0.14);
+  gain.gain.exponentialRampToValueAtTime(0.16, now + 0.14);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
 
   src.connect(bp);
@@ -406,6 +476,24 @@ export function playSandSmoothSound() {
   gain.connect(ctx.destination);
   src.start(now);
   src.stop(now + 0.52);
+
+  // Layer 2: Soft cascading dry-grain shush across the board
+  const grit = ctx.createBufferSource();
+  grit.buffer = ensureSandGrainBuffer(ctx);
+  grit.loop = true;
+  const gBp = ctx.createBiquadFilter();
+  gBp.type = 'bandpass';
+  gBp.frequency.setValueAtTime(3400, now);
+  gBp.Q.setValueAtTime(1.2, now);
+  const gGain = ctx.createGain();
+  gGain.gain.setValueAtTime(0.001, now);
+  gGain.gain.exponentialRampToValueAtTime(0.075, now + 0.16);
+  gGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
+  grit.connect(gBp);
+  gBp.connect(gGain);
+  gGain.connect(ctx.destination);
+  grit.start(now);
+  grit.stop(now + 0.48);
 }
 
 export function playSandSuccessChime() {
@@ -617,5 +705,105 @@ export function playDiscoveryChime() {
     gain.connect(ctx.destination);
     osc.start(t);
     osc.stop(t + 0.34);
+  });
+}
+
+// ==================== BADGE UNLOCK CHEERING & CELEBRATION FANFARE ====================
+
+export function playBadgeUnlockCheer() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  // Shared white noise buffer for crowd cheer & organic applause claps
+  const noiseLen = Math.floor(ctx.sampleRate * 1.9);
+  const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+  const data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < noiseLen; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  // 1. Cheering crowd swell ("Yay! / Hooray!") via formant-shaped rising bandpass voices
+  const cheerVoices = [
+    { start: 0.02, dur: 1.45, f0: 680, f1: 1220, q: 4.5, peak: 0.14 },
+    { start: 0.08, dur: 1.38, f0: 1120, f1: 1850, q: 5.0, peak: 0.11 },
+    { start: 0.14, dur: 1.32, f0: 1650, f1: 2450, q: 5.5, peak: 0.075 },
+    { start: 0.24, dur: 1.15, f0: 840, f1: 1480, q: 4.0, peak: 0.095 }
+  ];
+
+  cheerVoices.forEach((v) => {
+    const t0 = now + v.start;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(v.f0, t0);
+    bp.frequency.exponentialRampToValueAtTime(v.f1, t0 + v.dur * 0.45);
+    bp.frequency.exponentialRampToValueAtTime(v.f0 * 1.15, t0 + v.dur);
+    bp.Q.setValueAtTime(v.q, t0);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(v.peak, t0 + 0.18);
+    g.gain.setValueAtTime(v.peak * 0.92, t0 + v.dur * 0.52);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + v.dur);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    src.start(t0, Math.random() * 0.25, v.dur + 0.05);
+  });
+
+  // 2. Joyful staggered applause claps across 1.65 seconds
+  const clapCount = 26;
+  for (let i = 0; i < clapCount; i++) {
+    const progress = i / clapCount;
+    const t0 = now + 0.06 + progress * 1.48 + (Math.random() - 0.5) * 0.05;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1250 + Math.random() * 1450, t0);
+    bp.Q.setValueAtTime(2.0 + Math.random() * 1.4, t0);
+
+    const env = ctx.createGain();
+    const fade = Math.sin(Math.min(1, progress) * Math.PI);
+    const vol = (0.04 + fade * 0.07) * (0.75 + Math.random() * 0.45);
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(vol, t0 + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.048 + Math.random() * 0.025);
+
+    src.connect(bp);
+    bp.connect(env);
+    env.connect(ctx.destination);
+    src.start(t0, Math.random() * 0.5, 0.09);
+  }
+
+  // 3. Bright celebratory victory fanfare + golden sparkle bells
+  const fanfare = [
+    { f: 523.25, t: 0.0, d: 0.16, type: 'triangle', vol: 0.15 },
+    { f: 659.25, t: 0.11, d: 0.16, type: 'triangle', vol: 0.15 },
+    { f: 783.99, t: 0.22, d: 0.18, type: 'triangle', vol: 0.16 },
+    { f: 1046.5, t: 0.34, d: 0.52, type: 'triangle', vol: 0.18 },
+    { f: 1318.5, t: 0.48, d: 0.45, type: 'sine', vol: 0.11 },
+    { f: 1567.98, t: 0.60, d: 0.52, type: 'sine', vol: 0.10 },
+    { f: 2093.0, t: 0.74, d: 0.62, type: 'sine', vol: 0.085 }
+  ];
+
+  fanfare.forEach((n) => {
+    const t0 = now + n.t;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = n.type;
+    osc.frequency.setValueAtTime(n.f, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(n.vol, t0 + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.d);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + n.d + 0.03);
   });
 }

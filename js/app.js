@@ -10,7 +10,7 @@ import {
 } from './data.js?v=21';
 import {
   AGE_GROUPS,
-  SHELL_ICON_SVG,
+  KAHAVANU_ICON_HTML,
   KIDS_RANK_ICON_BASE,
   KIDS_RANKS,
   EXPLORER_RANK_ICON_BASE,
@@ -25,7 +25,7 @@ import {
   EXPLORER_MAP_LANDMARKS,
   CEYLON_TRAIN_STOPS,
   PADMINI_VIDEO_LIBRARY
-} from './abroad_data.js?v=25';
+} from './abroad_data.js?v=38';
 import {
   renderRiverRaftShell,
   initRiverRaftGame,
@@ -34,7 +34,7 @@ import {
   initCeylonTrainCanvas,
   playTrainWhistle,
   playDiscoveryChime
-} from './games.js?v=25';
+} from './games.js?v=29';
 import {
   speakSinhala,
   findSinhalaVoice,
@@ -47,8 +47,9 @@ import {
   startPenScratch,
   updatePenScratch,
   stopPenScratch,
-  playPaperClearSound
-} from './audio.js?v=25';
+  playPaperClearSound,
+  playBadgeUnlockCheer
+} from './audio.js?v=38';
 
 const STORAGE_KEY = 'ayubowan_sinhala_v2';
 
@@ -62,6 +63,9 @@ const defaultState = {
   showPhonetics: true,
   xp: 0,
   shells: 0,
+  kidsCoins: 0,
+  explorerCoins: 0,
+  academyCoins: 0,
   masteredIds: [],
   kidsCollectedIds: [],
   sandTracedLetters: [],
@@ -71,7 +75,7 @@ const defaultState = {
   paperTracedWords: [],
   paperWordIndex: 0,
   paperPenColorId: 'blue',
-  paperColorMatch: true,
+  paperColorMatch: false,
   paperShowGuide: true,
   paperSoundOn: true,
   savedIds: ['v8', 'v14'],
@@ -83,6 +87,7 @@ const defaultState = {
   explorerDiscoveredIds: [],
   trainStopIndex: 0,
   trainSolvedIds: [],
+  districtPuzzlePlaced: 0,
   scriptTab: 'combiner',
   selectedConsonant: 'ක',
   selectedPillamId: 'inherent',
@@ -137,9 +142,25 @@ function loadState() {
     if (!raw) return { ...defaultState };
     const parsed = JSON.parse(raw);
     const merged = { ...defaultState, ...parsed };
+    merged.paperColorMatch = typeof parsed.paperColorMatchV2 === 'boolean' ? parsed.paperColorMatchV2 : false;
+    if (!merged.paperColorMatch) merged.paperPenColorId = 'blue';
+    merged.sandShowGuide = true;
     if (typeof parsed.shells !== 'number' && typeof parsed.stars === 'number') {
       merged.shells = parsed.stars;
     }
+    // Migrate legacy shared coins cleanly into section-specific buckets
+    if (typeof parsed.kidsCoins !== 'number' || typeof parsed.explorerCoins !== 'number') {
+      const expDisc = Array.isArray(parsed.explorerDiscoveredIds) ? parsed.explorerDiscoveredIds.length : 0;
+      const expTrain = Array.isArray(parsed.trainSolvedIds) ? parsed.trainSolvedIds.length : 0;
+      merged.explorerCoins = (expDisc + expTrain) * 20;
+      merged.academyCoins = 0;
+      merged.kidsCoins = Math.max(0, (Number(merged.shells) || 0) - merged.explorerCoins);
+    } else {
+      merged.kidsCoins = Math.max(0, Number(parsed.kidsCoins) || 0);
+      merged.explorerCoins = Math.max(0, Number(parsed.explorerCoins) || 0);
+      merged.academyCoins = Math.max(0, Number(parsed.academyCoins) || 0);
+    }
+    merged.shells = merged.kidsCoins + merged.explorerCoins + merged.academyCoins;
     return merged;
   } catch {
     return { ...defaultState };
@@ -157,13 +178,17 @@ function saveState() {
         showPhonetics: state.showPhonetics,
         xp: state.xp,
         shells: state.shells,
+        kidsCoins: state.kidsCoins,
+        explorerCoins: state.explorerCoins,
+        academyCoins: state.academyCoins,
         masteredIds: state.masteredIds,
         kidsCollectedIds: state.kidsCollectedIds,
         sandTracedLetters: state.sandTracedLetters,
         paperTracedWords: state.paperTracedWords,
-        paperColorMatch: state.paperColorMatch,
+        paperColorMatchV2: state.paperColorMatch,
         explorerDiscoveredIds: state.explorerDiscoveredIds,
         trainSolvedIds: state.trainSolvedIds,
+        districtPuzzlePlaced: state.districtPuzzlePlaced,
         savedIds: state.savedIds,
         customVideos: state.customVideos
       })
@@ -202,20 +227,129 @@ function getAllKidsCards() {
   );
 }
 
-function awardXp(amount, shellsAmount = 0) {
+function getActiveCoinSection() {
+  if (state.track === 'visitor') return 'visitor';
+  if (state.ageGroup === '11-16') return '11-16';
+  if (state.ageGroup === '17+') return '17+';
+  return '5-10';
+}
+
+function getSectionCoins(section = getActiveCoinSection()) {
+  if (section === '5-10') return state.kidsCoins;
+  if (section === '11-16') return state.explorerCoins;
+  if (section === '17+' || section === 'visitor') return state.academyCoins;
+  return state.shells;
+}
+
+function openBadgeUnlockModal({ section, rank, nextRank, totalRanks, sectionCoins }) {
+  const modal = document.getElementById('badge-unlock-modal');
+  const body = document.getElementById('badge-unlock-body');
+  const confettiLayer = document.getElementById('badge-confetti-layer');
+  if (!modal || !body) return;
+
+  const isExplorer = section === '11-16';
+  const sectionLabel = isExplorer
+    ? 'Ages 11–16 • Young Explorers'
+    : 'Ages 5–10 • Little Cubs';
+  const iconUrl = isExplorer ? getExplorerRankIconUrl(rank) : getRankIconUrl(rank);
+  const remaining = nextRank ? Math.max(0, nextRank.minShells - sectionCoins) : 0;
+
+  body.innerHTML = `
+    <div class="badge-unlock-pill">${escapeHtml(sectionLabel)}</div>
+    <div class="badge-unlock-stage">
+      <div class="badge-unlock-glow" aria-hidden="true"></div>
+      <div class="badge-unlock-emblem ${isExplorer ? 'is-explorer' : ''}">
+        <img src="${iconUrl}" alt="${escapeHtml(rank.title)}" />
+      </div>
+    </div>
+    <div class="badge-unlock-kicker">🎉 New Badge Unlocked!</div>
+    <h2 id="badge-unlock-title">Rank ${rank.level}: ${escapeHtml(rank.title)}</h2>
+    <p class="badge-unlock-greeting">
+      <span class="sinhala-text">සුබ පැතුම්!</span> (Suba Pæthum — Congratulations!)
+    </p>
+    <p class="badge-unlock-desc">
+      You reached <strong>${sectionCoins} ${KAHAVANU_ICON_HTML} Kahavanu</strong> in <strong>${escapeHtml(sectionLabel)}</strong> and unlocked badge <strong>${rank.level} of ${totalRanks}</strong>!
+    </p>
+    <div class="badge-unlock-next">
+      ${
+        nextRank
+          ? `Next badge: <strong>Rank ${nextRank.level} ${escapeHtml(nextRank.title)}</strong> (${remaining} more Kahavanu in this section)`
+          : `👑 You unlocked the highest badge in ${escapeHtml(sectionLabel)}!`
+      }
+    </div>
+    <div class="badge-unlock-actions">
+      <button class="btn btn-warm" id="btn-badge-continue" type="button">Awesome! Keep Exploring →</button>
+      <button class="btn btn-outline" id="btn-badge-replay-cheer" type="button">🔊 Replay Cheer</button>
+    </div>
+  `;
+
+  if (confettiLayer) {
+    const colors = ['#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#06b6d4', '#facc15', '#ec4899'];
+    let pieces = '';
+    for (let i = 0; i < 36; i++) {
+      const left = Math.round(Math.random() * 98);
+      const delay = (Math.random() * 0.55).toFixed(2);
+      const dur = (1.7 + Math.random() * 1.4).toFixed(2);
+      const rot = Math.round(Math.random() * 360);
+      const col = colors[i % colors.length];
+      const w = 7 + (i % 4) * 2;
+      const h = i % 3 === 0 ? w : Math.round(w * 1.6);
+      pieces += `<span class="confetti-piece" style="left:${left}%;width:${w}px;height:${h}px;background:${col};animation-delay:${delay}s;animation-duration:${dur}s;--rot:${rot}deg"></span>`;
+    }
+    confettiLayer.innerHTML = pieces;
+  }
+
+  // Dismiss any active toast so it doesn't overlap the celebration popup
+  const toastEl = document.getElementById('toast');
+  if (toastEl) toastEl.classList.add('hidden');
+  clearTimeout(showToast._timer);
+
+  modal.classList.remove('hidden');
+  playBadgeUnlockCheer();
+}
+
+function awardXp(amount, shellsAmount = 0, section = null) {
+  const targetSection = section || getActiveCoinSection();
   const prevRank =
-    state.ageGroup === '11-16' ? getExplorerRank(state.shells).current : getKidsRank(state.shells).current;
+    targetSection === '11-16'
+      ? getExplorerRank(state.explorerCoins).current
+      : targetSection === '5-10'
+      ? getKidsRank(state.kidsCoins).current
+      : null;
+
   state.xp += amount;
-  state.shells += shellsAmount;
+  if (shellsAmount > 0) {
+    if (targetSection === '5-10') {
+      state.kidsCoins += shellsAmount;
+    } else if (targetSection === '11-16') {
+      state.explorerCoins += shellsAmount;
+    } else {
+      state.academyCoins += shellsAmount;
+    }
+    state.shells = state.kidsCoins + state.explorerCoins + state.academyCoins;
+  }
+
   saveState();
   updateTopbarStats();
-  if (shellsAmount > 0) {
-    const nextRank =
-      state.ageGroup === '11-16' ? getExplorerRank(state.shells).current : getKidsRank(state.shells).current;
-    if (nextRank.level > prevRank.level) {
+
+  if (shellsAmount > 0 && prevRank) {
+    const rankInfo =
+      targetSection === '11-16'
+        ? getExplorerRank(state.explorerCoins)
+        : getKidsRank(state.kidsCoins);
+    const nextRankObj = rankInfo.current;
+    if (nextRankObj.level > prevRank.level) {
+      const totalRanks = targetSection === '11-16' ? explorerRanksList.length : kidsRanksList.length;
+      const sectionCoins = targetSection === '11-16' ? state.explorerCoins : state.kidsCoins;
       setTimeout(() => {
-        showToast(`🎉 Rank Up! Rank ${nextRank.level}: ${nextRank.title}!`);
-      }, 900);
+        openBadgeUnlockModal({
+          section: targetSection,
+          rank: nextRankObj,
+          nextRank: rankInfo.next,
+          totalRanks,
+          sectionCoins
+        });
+      }, 360);
     }
   }
 }
@@ -362,7 +496,7 @@ function renderWelcomeHome() {
             <div class="summary-icon" aria-hidden="true">🏖️</div>
             <span class="summary-pill">Sand + Ink Paper</span>
           </div>
-          <h3>Practice Letter Writing the Most Fun Way</h3>
+          <h3>Practice Letter Writing</h3>
           <p>Carve letters in sunlit beach sand with tactile sound effects, then write color-matched words with fountain ink pens.</p>
           <span class="summary-link">Start Writing →</span>
         </button>
@@ -393,10 +527,10 @@ function renderWelcomeHome() {
               <img src="${KIDS_RANK_ICON_BASE}01-little-gecko.png" alt="" />
               <img src="${KIDS_RANK_ICON_BASE}10-royal-lion.png" alt="" />
             </div>
-            <span class="summary-pill">10 Ranks • 🐚 Shells</span>
+            <span class="summary-pill">10 Ranks • ${KAHAVANU_ICON_HTML} Kahavanu</span>
           </div>
-          <h3>Shells &amp; Creature Ranks</h3>
-          <p>Collect seashells across island quests and writing boards to climb from <em>Little Gecko</em> to <em>Royal Lion</em>.</p>
+          <h3>Complete Quests and Earn Gold Coins</h3>
+          <p>Collect ancient Sri Lankan Kahavanu gold coins across island quests and writing boards to climb from <em>Little Gecko</em> to <em>Royal Lion</em>.</p>
           <span class="summary-link">View Quests &amp; Ranks →</span>
         </button>
 
@@ -405,7 +539,7 @@ function renderWelcomeHome() {
             <div class="summary-icon" aria-hidden="true">🎬</div>
             <span class="summary-pill">Video Library</span>
           </div>
-          <h3>Teacher Padmini's Lessons</h3>
+          <h3>Teacher's Lessons</h3>
           <p>Guided video curriculum covering street signs, ancient chronicles, spoken vs. literary Sinhala, and classic idioms.</p>
           <span class="summary-link">Browse Lessons →</span>
         </button>
@@ -446,11 +580,11 @@ function renderWelcomeHome() {
           <div class="track-feature-chips">
             <span>🏖️ වැලිපිල්ල Sand Board</span>
             <span>✒️ 5-Color Ink Paper</span>
-            <span>🐚 10 Animal Ranks</span>
+            <span>${KAHAVANU_ICON_HTML} 10 Animal Ranks</span>
             <span>🎬 Video Library</span>
           </div>
           <ul class="home-track-highlights">
-            <li><strong>Ages 5–10:</strong> Beach sand letter tracing, ink pen words, picture games &amp; shell rewards</li>
+            <li><strong>Ages 5–10:</strong> Beach sand letter tracing, ink pen words, picture games &amp; Kahavanu rewards</li>
             <li><strong>Ages 11–16:</strong> Step-up your Sinhala with heritage mastery &amp; island chronicles</li>
             <li><strong>Ages 17+ / Advanced:</strong> Teacher Padmini's Video Library for fluent reading &amp; culture</li>
           </ul>
@@ -467,7 +601,7 @@ function renderWelcomeHome() {
           </div>
           <div class="home-track-heading">
             <h3>Visitor</h3>
-            <span class="home-track-si sinhala-text">සංචාරක සිංහල</span>
+            <span class="home-track-si sinhala-text">සංචාරය කරන ඔබට</span>
           </div>
           <p class="home-track-lead">
             Speak and navigate Sri Lanka naturally — from tuk-tuk rides and markets to rice &amp; curry dining.
@@ -525,10 +659,11 @@ function renderAgeSelectorSection() {
 // ==================== ABROAD: AGES 5-10 GAMIFIED HOME & CHAPTERS ====================
 
 function renderKidsHome() {
-  const { current: rank, next: nextRank } = getKidsRank(state.shells);
+  const kidsCoins = state.kidsCoins;
+  const { current: rank, next: nextRank } = getKidsRank(kidsCoins);
   const allCards = getAllKidsCards();
   const rankPct = nextRank
-    ? Math.min(100, Math.round(((state.shells - rank.minShells) / (nextRank.minShells - rank.minShells)) * 100))
+    ? Math.min(100, Math.round(((kidsCoins - rank.minShells) / (nextRank.minShells - rank.minShells)) * 100))
     : 100;
 
   return `
@@ -539,7 +674,7 @@ function renderKidsHome() {
         <span class="hero-badge">Ages 5–10 • Little Cubs (පැටව්)</span>
         <h1>Explore Sri Lanka’s Language &amp; History!</h1>
         <p style="margin:0 0 16px;color:rgba(255,255,255,0.92)">
-          Collect shells by matching colorful Sri Lankan pictures, spelling Sinhala words, and unlocking heritage ranks &amp; stickers — no boring phrase drills!
+          Collect Kahavanu gold coins by matching colorful Sri Lankan pictures, spelling Sinhala words, and unlocking heritage ranks &amp; stickers — no boring phrase drills!
         </p>
         <div class="hero-actions">
           <button class="btn btn-warm" data-open-chapter="${KIDS_HISTORY_CHAPTERS[0].id}" type="button">
@@ -563,8 +698,8 @@ function renderKidsHome() {
         </div>
 
         <div class="shells-counter-row">
-          <span class="shell-inline-icon">${SHELL_ICON_SVG}</span>
-          <span>${state.shells} Shells • ${state.kidsCollectedIds.length}/${allCards.length} Picture Words</span>
+          <span class="shell-inline-icon">${KAHAVANU_ICON_HTML}</span>
+          <span>${kidsCoins} Kahavanu • ${state.kidsCollectedIds.length}/${allCards.length} Picture Words</span>
         </div>
 
         <div class="rank-progress-wrap">
@@ -575,7 +710,7 @@ function renderKidsHome() {
                 : 'Max Rank Achieved! 👑'
             }</span>
             <span>${
-              nextRank ? `${nextRank.minShells - state.shells} more shells` : `${state.shells} shells`
+              nextRank ? `${nextRank.minShells - kidsCoins} more Kahavanu` : `${kidsCoins} Kahavanu`
             }</span>
           </div>
           <div class="rank-progress-bar">
@@ -586,12 +721,12 @@ function renderKidsHome() {
         <div class="shelf-caption">Rank Badges (${rank.level}/${kidsRanksList.length} Unlocked):</div>
         <div class="rank-badges-grid">
           ${kidsRanksList.map((r) => {
-            const unlocked = state.shells >= r.minShells;
+            const unlocked = kidsCoins >= r.minShells;
             const isCurrent = r.level === rank.level;
             return `
               <div
                 class="rank-mini-badge ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''}"
-                title="Rank ${r.level}: ${escapeHtml(r.title)} (${unlocked ? 'Earned!' : `Earn ${r.minShells} Shells to unlock`})"
+                title="Rank ${r.level}: ${escapeHtml(r.title)} (${unlocked ? 'Earned!' : `Earn ${r.minShells} Kahavanu to unlock`})"
               >
                 <img src="${getRankIconUrl(r)}" alt="${escapeHtml(r.title)}" loading="lazy" />
               </div>
@@ -630,11 +765,10 @@ function renderKidsHome() {
         </div>
         <div class="welipilla-promo-copy">
           <div class="welipilla-promo-badges">
-            <span class="welipilla-tag"><span class="sinhala-text">වැලිපිල්ල</span> • Traditional Writing</span>
-            <span class="welipilla-reward-pill">+10 🐚 Sand • +15 🐚 Ink Paper</span>
+            <span class="welipilla-reward-pill">+10 ${KAHAVANU_ICON_HTML} Sand • +15 ${KAHAVANU_ICON_HTML} Ink Paper</span>
           </div>
           <h3>
-            Trace Letters in Sand Board or Paper
+            Trace Letters on Sand Board or Paper
           </h3>
           <p>
             Practice writing Sinhala letters just like Sri Lankan children have for generations — carve curved letters into warm sifted sand with tactile visual &amp; sound effects!
@@ -645,10 +779,10 @@ function renderKidsHome() {
             </span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-warm" data-open-sand-tray="1" type="button">
-                Open වැලිපිල්ල Sand Tray ✍️
+                Open Sand Tray
               </button>
               <button class="btn btn-outline" data-open-ruled-paper="1" type="button">
-                Ruled Paper Words ✒️
+                Open Ruled Paper
               </button>
             </div>
           </div>
@@ -663,7 +797,7 @@ function renderKidsHome() {
             <div class="unit-card">
               <div class="unit-top">
                 <div class="unit-icon">${ch.icon}</div>
-                <span class="unit-level">${collected}/${ch.cards.length} shells</span>
+                <span class="unit-level">${collected}/${ch.cards.length} Kahavanu</span>
               </div>
               <div>
                 <h3 class="unit-title">${escapeHtml(ch.title)}</h3>
@@ -700,7 +834,7 @@ function renderKidsChapterView() {
         </h2>
         <div style="color:var(--ink-muted);font-size:14px">
           <span class="sinhala-text" style="color:var(--emerald);font-weight:700">${escapeHtml(ch.sinhalaTitle)}</span>
-          • ${collected}/${ch.cards.length} shells collected
+          • ${collected}/${ch.cards.length} Kahavanu collected
         </div>
       </div>
       <button class="btn btn-warm" data-nav="practice" type="button">
@@ -733,7 +867,7 @@ function renderKidsChapterView() {
               <div class="kids-word-en">${escapeHtml(card.meaning)}</div>
               <div class="kids-history-chip">${escapeHtml(card.historyLink)}</div>
               <button class="btn ${isCollected ? 'btn-outline' : 'btn-primary'}" style="width:100%" data-kid-collect="${card.id}" type="button">
-                ${isCollected ? '🐚 Shell Collected!' : 'Collect Shell (+5 🐚)'}
+                ${isCollected ? `${KAHAVANU_ICON_HTML} Kahavanu Collected!` : `Collect Kahavanu (+5 ${KAHAVANU_ICON_HTML})`}
               </button>
             </article>
           `;
@@ -771,17 +905,16 @@ function renderSandTrayView() {
       <div>
         <button class="back-btn" data-nav="learn" type="button">← Back to Learn Sinhala</button>
         <h2 style="font-family:var(--font-serif);margin:10px 0 2px;font-size:28px">
-          <span class="sinhala-text" style="color:var(--emerald)">වැලිපිල්ල</span> • Traditional Sand Tray
+          Traditional Sand Tray
         </h2>
         <div style="color:var(--ink-muted);font-size:14px">
-          Trace Sinhala letters right along the trail in sifted sand — earn <strong>+10 🐚 Shells</strong> for every accurate letter!
-          • <span id="sand-mastered-count">${state.sandTracedLetters.length}/${SAND_TRAY_LETTERS.length}</span> mastered
+          In old times, Sri Lankan kids traced letters on a sand tray called "Walipilla" (<span class="sinhala-text">වැලිපිල්ල</span>). Let's trace Sinhala letters on our digital sand tray — earn <strong>+10 ${KAHAVANU_ICON_HTML} Kahavanu</strong> for every accurate letter! • <span id="sand-mastered-count">${state.sandTracedLetters.length}/${SAND_TRAY_LETTERS.length}</span> mastered
         </div>
       </div>
       <div class="sand-header-right">
         <div class="sand-shells-pill">
-          <span class="shell-inline-icon">${SHELL_ICON_SVG}</span>
-          <span>${state.shells} Shells</span>
+          <span class="shell-inline-icon">${KAHAVANU_ICON_HTML}</span>
+          <span>${getSectionCoins()} Kahavanu</span>
         </div>
         <button class="btn btn-outline sand-skip-btn" data-open-ruled-paper="1" type="button">
           Skip Sand Board → Ruled Paper ✒️
@@ -858,7 +991,7 @@ function renderSandTrayView() {
           <div>
             <div class="sand-prompt-title">
               Trace <strong>"${escapeHtml(item.sound)}"</strong>
-              ${isMastered ? '<span class="sand-mastered-tag">🐚 Mastered</span>' : ''}
+              ${isMastered ? `<span class="sand-mastered-tag">${KAHAVANU_ICON_HTML} Mastered</span>` : ''}
             </div>
             <div class="sand-prompt-example">Example: <span class="sinhala-text">${escapeHtml(item.example)}</span></div>
             <div class="sand-technique-tip">💡 ${escapeHtml(item.techniqueTip)}</div>
@@ -872,13 +1005,6 @@ function renderSandTrayView() {
             type="button"
           >
             🔊 Hear Letter
-          </button>
-          <button
-            class="ghost-btn-sm ${state.sandShowGuide ? 'sand-toggle-on' : ''}"
-            data-sand-toggle-guide="1"
-            type="button"
-          >
-            ${state.sandShowGuide ? '👁 Guide: On' : '👁 Guide: Off'}
           </button>
           <button
             class="ghost-btn-sm ${state.sandSoundOn ? 'sand-toggle-on' : ''}"
@@ -897,7 +1023,7 @@ function renderSandTrayView() {
             <span>Wælipilla Sand Board</span>
           </div>
           <div class="welipilla-canvas-bed">
-            <canvas id="sand-tray-canvas" width="640" height="360" aria-label="Sand tray canvas for tracing ${escapeHtml(item.letter)}"></canvas>
+            <canvas id="sand-tray-canvas" width="560" height="504" aria-label="Sand tray canvas for tracing ${escapeHtml(item.letter)}"></canvas>
           </div>
           <div class="welipilla-hint-strip">
             Use your finger or mouse to carve <strong>${item.letter}</strong> into the sand, then tap <strong>Check My Tracing</strong>!
@@ -907,11 +1033,11 @@ function renderSandTrayView() {
 
       <div class="sand-actions-row">
         <button class="btn btn-outline" id="btn-sand-smooth" type="button">
-          🌊 Smooth Sand
+          Smooth Sand
         </button>
         <div class="sand-actions-right">
           <button class="btn btn-warm" id="btn-sand-check" type="button">
-            ✨ Check My Tracing (+10 🐚)
+            ✨ Check My Tracing (+10 ${KAHAVANU_ICON_HTML})
           </button>
           <button class="btn btn-primary" data-sand-next="1" type="button">
             Next Letter →
@@ -922,6 +1048,15 @@ function renderSandTrayView() {
       <div id="sand-feedback" class="sand-feedback hidden" role="status" aria-live="polite"></div>
     </div>
   `;
+}
+
+let welipillaSandBedImg = null;
+function getWelipillaSandBedImg() {
+  if (!welipillaSandBedImg) {
+    welipillaSandBedImg = new Image();
+    welipillaSandBedImg.src = 'UI%20objects/welipilla-sand-bed-sq.jpg';
+  }
+  return welipillaSandBedImg;
 }
 
 function initSandTrayCanvas() {
@@ -988,10 +1123,10 @@ function initSandTrayCanvas() {
     const rawH = Math.max(1, asc + desc);
     const rawW = Math.max(1, left + right);
 
-    const maxH = H * 0.76;
-    const maxW = W * 0.74;
+    const maxH = H * 0.68;
+    const maxW = W * 0.70;
     const scale = Math.min(maxH / rawH, maxW / rawW);
-    const finalSize = Math.round(Math.max(220, Math.min(430, probeSize * scale)));
+    const finalSize = Math.round(Math.max(200, Math.min(430, probeSize * scale)));
 
     guideCtx.save();
     guideCtx.font = `700 ${finalSize}px ${fontFamily}`;
@@ -1021,322 +1156,69 @@ function initSandTrayCanvas() {
     };
   }
 
-  // 1. Procedurally generate sunlit Sri Lankan beach sand texture + scattered beach treasures
-  function drawStarfish(c, cx, cy, outerR, rot, fill, dotColor) {
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.shadowColor = 'rgba(110, 82, 42, 0.35)';
-    c.shadowBlur = 5;
-    c.shadowOffsetX = 2;
-    c.shadowOffsetY = 3;
+  // 1. Render photorealistic Sri Lankan coastal beach sand board (Nano Banana texture + recessed rim lighting)
+  let sandPhotoLoaded = false;
 
-    c.beginPath();
-    const arms = 5;
-    for (let i = 0; i < arms * 2; i++) {
-      const r = i % 2 === 0 ? outerR : outerR * 0.42;
-      const a = (i * Math.PI) / arms - Math.PI / 2;
-      const px = Math.cos(a) * r;
-      const py = Math.sin(a) * r;
-      if (i === 0) c.moveTo(px, py);
-      else c.lineTo(px, py);
-    }
-    c.closePath();
-    c.fillStyle = fill;
-    c.fill();
-    c.shadowColor = 'transparent';
-    c.strokeStyle = 'rgba(154, 52, 18, 0.45)';
-    c.lineWidth = 1.2;
-    c.stroke();
+  function drawRecessedTrayRim() {
+    // Realistic inner-wall shadow where the sand meets the deep teak frame
+    const topSh = baseCtx.createLinearGradient(0, 0, 0, 22);
+    topSh.addColorStop(0, 'rgba(48, 28, 10, 0.42)');
+    topSh.addColorStop(1, 'rgba(48, 28, 10, 0)');
+    baseCtx.fillStyle = topSh;
+    baseCtx.fillRect(0, 0, W, 22);
 
-    // Texture dots along each arm
-    c.fillStyle = dotColor;
-    for (let i = 0; i < arms; i++) {
-      const a = (i * Math.PI * 2) / arms - Math.PI / 2;
-      for (const frac of [0.3, 0.56, 0.78]) {
-        c.beginPath();
-        c.arc(Math.cos(a) * outerR * frac, Math.sin(a) * outerR * frac, 1.35, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
-    c.beginPath();
-    c.arc(0, 0, 2.2, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
-  }
+    const leftSh = baseCtx.createLinearGradient(0, 0, 22, 0);
+    leftSh.addColorStop(0, 'rgba(48, 28, 10, 0.34)');
+    leftSh.addColorStop(1, 'rgba(48, 28, 10, 0)');
+    baseCtx.fillStyle = leftSh;
+    baseCtx.fillRect(0, 0, 22, H);
 
-  function drawScallopShell(c, cx, cy, r, rot, fillMain, fillStripe) {
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.shadowColor = 'rgba(110, 82, 42, 0.32)';
-    c.shadowBlur = 5;
-    c.shadowOffsetX = 2;
-    c.shadowOffsetY = 2.5;
+    const botSh = baseCtx.createLinearGradient(0, H - 16, 0, H);
+    botSh.addColorStop(0, 'rgba(48, 28, 10, 0)');
+    botSh.addColorStop(1, 'rgba(48, 28, 10, 0.24)');
+    baseCtx.fillStyle = botSh;
+    baseCtx.fillRect(0, H - 16, W, 16);
 
-    c.beginPath();
-    c.moveTo(0, r * 0.65);
-    c.bezierCurveTo(-r * 1.05, r * 0.25, -r * 0.95, -r * 0.78, 0, -r * 0.85);
-    c.bezierCurveTo(r * 0.95, -r * 0.78, r * 1.05, r * 0.25, 0, r * 0.65);
-    c.closePath();
-    c.fillStyle = fillMain;
-    c.fill();
-    c.shadowColor = 'transparent';
-    c.strokeStyle = fillStripe;
-    c.lineWidth = 1.2;
-    c.stroke();
-
-    // Rib lines fanning out
-    for (const ang of [-0.6, -0.3, 0, 0.3, 0.6]) {
-      c.beginPath();
-      c.moveTo(0, r * 0.52);
-      c.lineTo(Math.sin(ang) * r * 0.82, -Math.cos(ang) * r * 0.72);
-      c.stroke();
-    }
-    // Hinge base
-    c.fillStyle = fillStripe;
-    c.beginPath();
-    c.ellipse(0, r * 0.62, r * 0.26, r * 0.14, 0, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
-  }
-
-  function drawSpiralShell(c, cx, cy, r, rot, fillMain, fillAccent) {
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.shadowColor = 'rgba(110, 82, 42, 0.32)';
-    c.shadowBlur = 5;
-    c.shadowOffsetX = 2;
-    c.shadowOffsetY = 2.5;
-
-    // Tapered conch body
-    c.beginPath();
-    c.moveTo(0, -r);
-    c.quadraticCurveTo(r * 0.78, -r * 0.2, r * 0.58, r * 0.55);
-    c.quadraticCurveTo(0, r * 0.95, -r * 0.58, r * 0.55);
-    c.quadraticCurveTo(-r * 0.78, -r * 0.2, 0, -r);
-    c.closePath();
-    c.fillStyle = fillMain;
-    c.fill();
-    c.shadowColor = 'transparent';
-    c.strokeStyle = fillAccent;
-    c.lineWidth = 1.3;
-    c.stroke();
-
-    // Spiral bands
-    for (const yOff of [-0.42, -0.05, 0.32]) {
-      c.beginPath();
-      c.moveTo(-r * (0.45 + yOff * 0.25), r * yOff);
-      c.quadraticCurveTo(0, r * (yOff + 0.18), r * (0.45 + yOff * 0.25), r * yOff);
-      c.stroke();
-    }
-    c.restore();
-  }
-
-  function drawTropicalLeaf(c, cx, cy, len, rot, fillLight, fillDark) {
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.shadowColor = 'rgba(95, 72, 34, 0.28)';
-    c.shadowBlur = 5;
-    c.shadowOffsetX = 2;
-    c.shadowOffsetY = 3;
-
-    const grad = c.createLinearGradient(-len, 0, len, 0);
-    grad.addColorStop(0, fillDark);
-    grad.addColorStop(1, fillLight);
-
-    c.beginPath();
-    c.moveTo(-len * 0.85, 0);
-    c.quadraticCurveTo(0, -len * 0.52, len * 0.9, 0);
-    c.quadraticCurveTo(0, len * 0.52, -len * 0.85, 0);
-    c.closePath();
-    c.fillStyle = grad;
-    c.fill();
-    c.shadowColor = 'transparent';
-
-    // Center vein & side veins
-    c.strokeStyle = 'rgba(236, 253, 245, 0.48)';
-    c.lineWidth = 1.4;
-    c.beginPath();
-    c.moveTo(-len * 0.92, 0);
-    c.lineTo(len * 0.72, 0);
-    c.stroke();
-
-    c.lineWidth = 0.9;
-    for (const x of [-0.35, 0, 0.32]) {
-      c.beginPath();
-      c.moveTo(len * x, 0);
-      c.lineTo(len * (x + 0.2), -len * 0.2);
-      c.moveTo(len * x, 0);
-      c.lineTo(len * (x + 0.2), len * 0.2);
-      c.stroke();
-    }
-    c.restore();
-  }
-
-  function drawBeachFlower(c, cx, cy, r, rot, petalColor, centerColor) {
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.shadowColor = 'rgba(110, 82, 42, 0.3)';
-    c.shadowBlur = 5;
-    c.shadowOffsetX = 1.5;
-    c.shadowOffsetY = 2.5;
-
-    for (let i = 0; i < 5; i++) {
-      c.save();
-      c.rotate((i * Math.PI * 2) / 5);
-      c.beginPath();
-      c.ellipse(0, -r * 0.56, r * 0.36, r * 0.56, 0.14, 0, Math.PI * 2);
-      c.fillStyle = petalColor;
-      c.fill();
-      c.shadowColor = 'transparent';
-      c.strokeStyle = 'rgba(180, 140, 100, 0.22)';
-      c.lineWidth = 0.9;
-      c.stroke();
-      c.restore();
-    }
-
-    c.shadowColor = 'transparent';
-    const cGrad = c.createRadialGradient(0, 0, 1, 0, 0, r * 0.42);
-    cGrad.addColorStop(0, centerColor);
-    cGrad.addColorStop(1, 'rgba(255, 250, 235, 0)');
-    c.fillStyle = cGrad;
-    c.beginPath();
-    c.arc(0, 0, r * 0.42, 0, Math.PI * 2);
-    c.fill();
-
-    c.fillStyle = centerColor;
-    c.beginPath();
-    c.arc(0, 0, r * 0.18, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
-  }
-
-  function drawPebble(c, cx, cy, rx, ry, rot, color) {
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.shadowColor = 'rgba(95, 72, 34, 0.3)';
-    c.shadowBlur = 3;
-    c.shadowOffsetX = 1.5;
-    c.shadowOffsetY = 2;
-    c.fillStyle = color;
-    c.beginPath();
-    c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    c.fill();
-    c.shadowColor = 'transparent';
-    c.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    c.beginPath();
-    c.ellipse(-rx * 0.25, -ry * 0.25, rx * 0.35, ry * 0.22, -0.3, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
+    const rightSh = baseCtx.createLinearGradient(W - 16, 0, W, 0);
+    rightSh.addColorStop(0, 'rgba(48, 28, 10, 0)');
+    rightSh.addColorStop(1, 'rgba(48, 28, 10, 0.22)');
+    baseCtx.fillStyle = rightSh;
+    baseCtx.fillRect(W - 16, 0, 16, H);
   }
 
   function buildBaseSand() {
-    // Warm sunlit coastal Sri Lankan beach sand gradient
+    const sandPhoto = getWelipillaSandBedImg();
+    if (sandPhoto.complete && sandPhoto.naturalWidth > 0) {
+      sandPhotoLoaded = true;
+      baseCtx.save();
+      baseCtx.imageSmoothingEnabled = true;
+      baseCtx.imageSmoothingQuality = 'high';
+      baseCtx.drawImage(sandPhoto, 0, 0, W, H);
+      baseCtx.restore();
+      drawRecessedTrayRim();
+      return;
+    }
+
+    // Immediate warm coastal sand fallback while photo streams in
     const grad = baseCtx.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, '#f7ead0');
-    grad.addColorStop(0.45, '#efd9ad');
-    grad.addColorStop(0.8, '#e6c992');
-    grad.addColorStop(1, '#dcc086');
+    grad.addColorStop(0, '#ebd8b6');
+    grad.addColorStop(0.5, '#e0c69c');
+    grad.addColorStop(1, '#d3b483');
     baseCtx.fillStyle = grad;
     baseCtx.fillRect(0, 0, W, H);
-
-    // Organic wind-swept beach sand ripples (gentle curved dune bands)
-    for (let y = 18; y < H; y += 26) {
-      baseCtx.save();
-      baseCtx.beginPath();
-      baseCtx.moveTo(0, y);
-      for (let x = 0; x <= W; x += 40) {
-        const wave = Math.sin(x * 0.015 + y * 0.05) * 4.5;
-        baseCtx.lineTo(x, y + wave);
-      }
-      baseCtx.strokeStyle = 'rgba(255, 251, 240, 0.34)';
-      baseCtx.lineWidth = 6;
-      baseCtx.stroke();
-
-      baseCtx.beginPath();
-      baseCtx.moveTo(0, y + 4);
-      for (let x = 0; x <= W; x += 40) {
-        const wave = Math.sin(x * 0.015 + y * 0.05) * 4.5;
-        baseCtx.lineTo(x, y + 4 + wave);
-      }
-      baseCtx.strokeStyle = 'rgba(181, 145, 92, 0.14)';
-      baseCtx.lineWidth = 4;
-      baseCtx.stroke();
-      baseCtx.restore();
-    }
-
-    // Rich multi-mineral beach sand grains (coral ivory, silica sparkles, amber quartz, shell pink, sea stone)
-    const palette = [
-      'rgba(255, 252, 244, 0.72)',
-      'rgba(248, 232, 198, 0.65)',
-      'rgba(210, 176, 120, 0.48)',
-      'rgba(166, 134, 86, 0.38)',
-      'rgba(235, 196, 180, 0.45)',
-      'rgba(140, 122, 96, 0.28)',
-      'rgba(255, 255, 255, 0.85)'
-    ];
-    for (let i = 0; i < 20000; i++) {
-      baseCtx.fillStyle = palette[i % palette.length];
-      const gx = Math.random() * W;
-      const gy = Math.random() * H;
-      const sz = i % 17 === 0 ? 2.1 : i % 7 === 0 ? 1.5 : 1.05;
-      baseCtx.fillRect(gx, gy, sz, sz);
-    }
-
-    // Tiny coarse beach sand flecks & crushed coral bits
-    for (let i = 0; i < 180; i++) {
-      baseCtx.fillStyle = i % 3 === 0 ? 'rgba(255, 249, 238, 0.8)' : 'rgba(150, 118, 74, 0.36)';
-      baseCtx.beginPath();
-      baseCtx.arc(Math.random() * W, Math.random() * H, 1.3 + Math.random() * 1.1, 0, Math.PI * 2);
-      baseCtx.fill();
-    }
-
-    // Soft coastal vignette around the wooden tray rim
-    const vig = baseCtx.createRadialGradient(W / 2, H / 2, H * 0.36, W / 2, H / 2, W * 0.64);
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(136, 98, 48, 0.24)');
-    baseCtx.fillStyle = vig;
-    baseCtx.fillRect(0, 0, W, H);
-
-    // Scatter Sri Lankan beach items around the perimeter (clear of the central letter zone)
-    // Top-left cluster: green leaf, golden scallop shell, smooth beach pebbles
-    drawTropicalLeaf(baseCtx, 52, 46, 28, 0.55, '#4ade80', '#15803d');
-    drawScallopShell(baseCtx, 88, 66, 21, -0.35, '#fef3c7', '#d97706');
-    drawPebble(baseCtx, 42, 92, 9, 6, 0.4, '#c7b8a1');
-
-    // Mid-left accent: tiny pink spiral shell & soft petal
-    drawSpiralShell(baseCtx, 46, 178, 17, 0.48, '#fde8e8', '#d97757');
-    drawPebble(baseCtx, 74, 214, 6.5, 4.5, -0.3, '#dfd3c3');
-
-    // Bottom-left cluster: coral-orange starfish & creamy Araliya (frangipani) flower
-    drawStarfish(baseCtx, 58, 294, 27, -0.25, '#f97316', '#fef3c7');
-    drawBeachFlower(baseCtx, 108, 316, 18, 0.3, '#fffdf7', '#f59e0b');
-    drawTropicalLeaf(baseCtx, 36, 336, 18, -0.45, '#22c55e', '#166534');
-
-    // Top-right cluster: creamy Araliya flower, tropical leaf & pearl scallop shell
-    drawTropicalLeaf(baseCtx, 588, 52, 27, -2.55, '#4ade80', '#15803d');
-    drawBeachFlower(baseCtx, 558, 54, 20, -0.2, '#fffdf5', '#facc15');
-    drawScallopShell(baseCtx, 598, 102, 16, 0.5, '#ffedd5', '#c2410c');
-
-    // Mid-right accent: pink hibiscus/lotus blossom & pebble
-    drawBeachFlower(baseCtx, 592, 194, 17, 0.55, '#fbcfe8', '#f43f5e');
-    drawPebble(baseCtx, 566, 224, 7.5, 5, 0.25, '#bdb09f');
-
-    // Bottom-right cluster: spiral conch shell, mini coral starfish & tropical leaf
-    drawTropicalLeaf(baseCtx, 596, 276, 22, 2.35, '#34d399', '#0f766e');
-    drawSpiralShell(baseCtx, 578, 308, 22, -0.52, '#fef9c3', '#ca8a04');
-    drawStarfish(baseCtx, 532, 322, 17, 0.4, '#fb7185', '#fff1f2');
+    drawRecessedTrayRim();
   }
+
+  const guideEmboss = document.createElement('canvas');
+  guideEmboss.width = W;
+  guideEmboss.height = H;
+  const embossCtx = guideEmboss.getContext('2d');
 
   function buildLetterMasks() {
     computeGlyphLayout();
     guideCtx.clearRect(0, 0, W, H);
     corridorCtx.clearRect(0, 0, W, H);
+    embossCtx.clearRect(0, 0, W, H);
 
     // Exact target letter trail mask
     guideCtx.font = glyphLayout.fontSpec;
@@ -1344,6 +1226,33 @@ function initSandTrayCanvas() {
     guideCtx.textBaseline = 'alphabetic';
     guideCtx.fillStyle = '#000';
     guideCtx.fillText(item.letter, glyphLayout.drawX, glyphLayout.drawY);
+
+    // Precompute clean outer-only bevel rim (no internal font seam lines, zero interior fill)
+    const rimTmp = document.createElement('canvas');
+    rimTmp.width = W;
+    rimTmp.height = H;
+    const rt = rimTmp.getContext('2d');
+
+    // Sunlit lower-right rim: shifted silhouette minus unshifted silhouette
+    rt.clearRect(0, 0, W, H);
+    rt.drawImage(guideMask, 2, 2);
+    rt.globalCompositeOperation = 'source-in';
+    rt.fillStyle = 'rgba(255, 250, 232, 0.52)';
+    rt.fillRect(0, 0, W, H);
+    rt.globalCompositeOperation = 'destination-out';
+    rt.drawImage(guideMask, 0, 0);
+    embossCtx.drawImage(rimTmp, 0, 0);
+
+    // Upper-left recessed inner shadow: unshifted silhouette minus shifted (+1.8, +1.8) silhouette
+    rt.globalCompositeOperation = 'source-over';
+    rt.clearRect(0, 0, W, H);
+    rt.drawImage(guideMask, 0, 0);
+    rt.globalCompositeOperation = 'source-in';
+    rt.fillStyle = 'rgba(88, 58, 22, 0.36)';
+    rt.fillRect(0, 0, W, H);
+    rt.globalCompositeOperation = 'destination-out';
+    rt.drawImage(guideMask, 1.8, 1.8);
+    embossCtx.drawImage(rimTmp, 0, 0);
 
     // Balanced kid-friendly trail corridor (~14px forgiveness around glyph edges)
     corridorCtx.font = glyphLayout.fontSpec;
@@ -1378,23 +1287,35 @@ function initSandTrayCanvas() {
   buildLetterMasks();
   resetSurfaceImmediate();
 
+  // If the photorealistic sand bed finishes loading asynchronously, refresh the tray cleanly
+  if (!sandPhotoLoaded) {
+    const sandPhoto = getWelipillaSandBedImg();
+    const onSandPhotoReady = () => {
+      if (!document.getElementById('sand-tray-canvas')) return;
+      buildBaseSand();
+      if (!hasTraced) {
+        resetSurfaceImmediate();
+      }
+      drawFrame();
+    };
+    sandPhoto.addEventListener('load', onSandPhotoReady, { once: true });
+  }
+
   function drawFrame() {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(surface, 0, 0);
 
-    // Subtle pressed-sand letter guide (large, true-centered to match exact mask)
+    // Subtle pressed-sand letter guide (multiply blend + clean silhouette bevel keeps sand grains crisp underneath)
     if (state.sandShowGuide) {
       ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
       ctx.font = glyphLayout.fontSpec;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      // Sunlit bottom-right emboss
-      ctx.fillStyle = 'rgba(255, 248, 224, 0.48)';
-      ctx.fillText(item.letter, glyphLayout.drawX + 2.5, glyphLayout.drawY + 2.5);
-      // Soft recessed guide shadow
-      ctx.fillStyle = 'rgba(116, 76, 28, 0.26)';
+      ctx.fillStyle = 'rgba(176, 146, 102, 0.30)';
       ctx.fillText(item.letter, glyphLayout.drawX, glyphLayout.drawY);
       ctx.restore();
+      ctx.drawImage(guideEmboss, 0, 0);
     }
 
     // Wooden smoother sweep animation
@@ -1480,27 +1401,27 @@ function initSandTrayCanvas() {
   function carveSandSegment(x1, y1, x2, y2, dist) {
     const grooveW = Math.max(15, Math.min(24, 22 - dist * 0.18));
 
-    // 1. Raised bright sunlit dry beach sand ridge (bottom-right rim)
+    // 1. Raised bright sunlit dry beach sand ridge (bottom-right pushed mound)
     surfCtx.save();
     surfCtx.lineCap = 'round';
     surfCtx.lineJoin = 'round';
-    surfCtx.strokeStyle = 'rgba(255, 251, 238, 0.56)';
+    surfCtx.strokeStyle = 'rgba(255, 248, 226, 0.62)';
     surfCtx.lineWidth = grooveW + 10;
     surfCtx.beginPath();
-    surfCtx.moveTo(x1 + 3, y1 + 3);
-    surfCtx.lineTo(x2 + 3, y2 + 3);
+    surfCtx.moveTo(x1 + 3.2, y1 + 3.2);
+    surfCtx.lineTo(x2 + 3.2, y2 + 3.2);
     surfCtx.stroke();
 
-    // 2. Upper-left bank shadow rim
-    surfCtx.strokeStyle = 'rgba(130, 96, 48, 0.32)';
-    surfCtx.lineWidth = grooveW + 8;
+    // 2. Upper-left inner trough cast shadow (matching top-left sunlight)
+    surfCtx.strokeStyle = 'rgba(98, 66, 28, 0.36)';
+    surfCtx.lineWidth = grooveW + 6;
     surfCtx.beginPath();
-    surfCtx.moveTo(x1 - 2.5, y1 - 2.5);
-    surfCtx.lineTo(x2 - 2.5, y2 - 2.5);
+    surfCtx.moveTo(x1 - 2.4, y1 - 2.4);
+    surfCtx.lineTo(x2 - 2.4, y2 - 2.4);
     surfCtx.stroke();
 
-    // 3. Carved damp beach sand trough
-    surfCtx.strokeStyle = 'rgba(166, 128, 72, 0.86)';
+    // 3. Carved damp beach sand trough (semi-translucent so real macro grains stay tactile)
+    surfCtx.strokeStyle = 'rgba(146, 110, 62, 0.72)';
     surfCtx.lineWidth = grooveW;
     surfCtx.beginPath();
     surfCtx.moveTo(x1, y1);
@@ -1508,12 +1429,21 @@ function initSandTrayCanvas() {
     surfCtx.stroke();
 
     // 4. Inner trough depth line
-    surfCtx.strokeStyle = 'rgba(132, 96, 48, 0.48)';
-    surfCtx.lineWidth = grooveW * 0.45;
+    surfCtx.strokeStyle = 'rgba(104, 72, 34, 0.42)';
+    surfCtx.lineWidth = grooveW * 0.46;
     surfCtx.beginPath();
-    surfCtx.moveTo(x1 - 0.8, y1 - 0.8);
-    surfCtx.lineTo(x2 - 0.8, y2 - 0.8);
+    surfCtx.moveTo(x1 - 0.9, y1 - 0.9);
+    surfCtx.lineTo(x2 - 0.9, y2 - 0.9);
     surfCtx.stroke();
+
+    // 5. Fine displaced sand speckles along the carved trough rim
+    for (let s = 0; s < 5; s++) {
+      const t = Math.random();
+      const ox = (Math.random() - 0.5) * (grooveW + 6);
+      const oy = (Math.random() - 0.5) * (grooveW + 6);
+      surfCtx.fillStyle = s % 2 === 0 ? 'rgba(255, 248, 228, 0.65)' : 'rgba(112, 78, 38, 0.45)';
+      surfCtx.fillRect(x1 + (x2 - x1) * t + ox, y1 + (y2 - y1) * t + oy, 1.5, 1.5);
+    }
     surfCtx.restore();
 
     // Record stroke in accuracy masks (full groove + centerline trail)
@@ -1727,11 +1657,11 @@ function initSandTrayCanvas() {
       }
       awardXp(10, 10);
       if (state.sandSoundOn) playSandSuccessChime();
-      showToast(`🐚 Niyamai! +10 Shells for tracing ${item.letter}!`);
+      showToast(`🪙 Niyamai! +10 Kahavanu for tracing ${item.letter}!`);
 
-      // Update live shell pill, header mastered count & letter checkmarks
+      // Update live Kahavanu pill, header mastered count & letter checkmarks
       const shellPill = document.querySelector('.sand-shells-pill span:last-child');
-      if (shellPill) shellPill.textContent = `${state.shells} Shells`;
+      if (shellPill) shellPill.textContent = `${getSectionCoins()} Kahavanu`;
       const masteredEl = document.getElementById('sand-mastered-count');
       if (masteredEl) masteredEl.textContent = `${state.sandTracedLetters.length}/${SAND_TRAY_LETTERS.length}`;
       const activeBtn = document.querySelector(`.sand-letter-btn[data-sand-letter="${state.sandLetterIndex % SAND_TRAY_LETTERS.length}"]`);
@@ -1761,10 +1691,10 @@ function initSandTrayCanvas() {
 
       const allCompleteNow = state.sandTracedLetters.length >= SAND_TRAY_LETTERS.length;
       if (allCompleteNow && isNewLetter) {
-        showToast('🎉 All 18 letters mastered! Advancing to Ruled Paper…');
+        showToast('🎉 All letters mastered! Advancing to Ruled Paper…');
         showFeedback(
           'ok',
-          `<strong>🎉 All ${SAND_TRAY_LETTERS.length} letters mastered on වැලිපිල්ල! (+10 🐚)</strong> Advancing you to the Ruled Paper ink pen stage… <button class="btn btn-primary" style="margin-left:8px;padding:5px 12px;font-size:13px" data-open-ruled-paper="1" type="button">Go Now →</button>`
+          `<strong>🎉 All ${SAND_TRAY_LETTERS.length} letters mastered on වැලිපිල්ල! (+10 ${KAHAVANU_ICON_HTML})</strong> Advancing you to the Ruled Paper ink pen stage… <button class="btn btn-primary" style="margin-left:8px;padding:5px 12px;font-size:13px" data-open-ruled-paper="1" type="button">Go Now →</button>`
         );
         sandAdvanceTimer = setTimeout(() => {
           state.view = 'ruled-paper';
@@ -1774,7 +1704,7 @@ function initSandTrayCanvas() {
       } else {
         showFeedback(
           'ok',
-          `<strong>Niyamai! +10 🐚 Shells!</strong> Wonderful beach-sand tracing of <span class="sinhala-text" style="font-size:20px;font-weight:700">${item.letter}</span> (${escapeHtml(item.sound)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${covPct}%</strong>.`
+          `<strong>Niyamai! +10 ${KAHAVANU_ICON_HTML} Kahavanu!</strong> Wonderful beach-sand tracing of <span class="sinhala-text" style="font-size:20px;font-weight:700">${item.letter}</span> (${escapeHtml(item.sound)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${covPct}%</strong>.`
         );
       }
     } else if (centerPrecision < 0.68 || groovePrecision < 0.6) {
@@ -1842,7 +1772,7 @@ function renderRuledPaperView() {
       <div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
           <button class="back-btn" data-nav="learn" type="button">← Back to Learn Sinhala</button>
-          <button class="back-btn" data-open-sand-tray="1" type="button">← Back to වැලිපිල්ල Sand Board</button>
+          <button class="back-btn" data-open-sand-tray="1" type="button">← Back to the sand tray</button>
         </div>
         <h2 style="font-family:var(--font-serif);margin:10px 0 2px;font-size:28px">
           <span class="sinhala-text" style="color:var(--emerald)">රූල් කොළය</span> • Ruled Paper Word Writing
@@ -1850,15 +1780,15 @@ function renderRuledPaperView() {
         <div style="color:var(--ink-muted);font-size:14px">
           ${
             colorMatchOn
-              ? "Trace 2–3 letter Sinhala words with a fountain ink pen and <strong>match each letter's color</strong> — earn <strong>+15 🐚 Shells</strong> per word!"
-              : 'Trace 2–3 letter Sinhala words neatly using <strong>Royal Blue ink</strong> — earn <strong>+15 🐚 Shells</strong> per word!'
+              ? `Trace 2–3 letter Sinhala words with a fountain ink pen and <strong>match each letter's color</strong> — earn <strong>+15 ${KAHAVANU_ICON_HTML} Kahavanu</strong> per word!`
+              : `Trace 2–3 letter Sinhala words neatly using <strong>Royal Blue ink</strong> — earn <strong>+15 ${KAHAVANU_ICON_HTML} Kahavanu</strong> per word!`
           }
           • <span id="paper-mastered-count">${state.paperTracedWords.length}/${RULED_PAPER_WORDS.length}</span> mastered
         </div>
       </div>
       <div class="sand-shells-pill">
-        <span class="shell-inline-icon">${SHELL_ICON_SVG}</span>
-        <span>${state.shells} Shells</span>
+        <span class="shell-inline-icon">${KAHAVANU_ICON_HTML}</span>
+        <span>${getSectionCoins()} Kahavanu</span>
       </div>
     </div>
 
@@ -1891,7 +1821,7 @@ function renderRuledPaperView() {
             <div class="sand-prompt-title">
               ${wordObj.icon} <strong>${escapeHtml(wordObj.meaning)}</strong>
               <span style="color:var(--emerald);font-weight:700;font-size:15px">(${escapeHtml(wordObj.phonetic)})</span>
-              ${isMastered ? '<span class="sand-mastered-tag">🐚 Mastered</span>' : ''}
+              ${isMastered ? `<span class="sand-mastered-tag">${KAHAVANU_ICON_HTML} Mastered</span>` : ''}
             </div>
             ${
               colorMatchOn
@@ -1942,7 +1872,7 @@ function renderRuledPaperView() {
             type="button"
             aria-pressed="${colorMatchOn ? 'true' : 'false'}"
           >
-            ${colorMatchOn ? '🎨 Color Match: On' : '🎨 Color Match: Off'}
+            ${colorMatchOn ? '🎨 Level up by adding color matching (On ✓)' : '🎨 Level up by adding color matching'}
           </button>
           <button
             class="ghost-btn-sm ${state.paperShowGuide ? 'sand-toggle-on' : ''}"
@@ -2009,7 +1939,7 @@ function renderRuledPaperView() {
         </div>
         <div class="sand-actions-right">
           <button class="btn btn-warm" id="btn-paper-check" type="button">
-            ✨ Check My Word (+15 🐚)
+            ✨ Check My Word (+15 ${KAHAVANU_ICON_HTML})
           </button>
           <button class="btn btn-primary" data-paper-next="1" type="button">
             Next Word →
@@ -2641,10 +2571,10 @@ function initRuledPaperCanvas() {
     }
     awardXp(15, 15);
     if (state.paperSoundOn) playSandSuccessChime();
-    showToast(`🐚 Niyamai! +15 Shells for writing ${wordObj.word}!`);
+    showToast(`🪙 Niyamai! +15 Kahavanu for writing ${wordObj.word}!`);
 
     const shellPill = document.querySelector('.sand-shells-pill span:last-child');
-    if (shellPill) shellPill.textContent = `${state.shells} Shells`;
+    if (shellPill) shellPill.textContent = `${getSectionCoins()} Kahavanu`;
     const masteredEl = document.getElementById('paper-mastered-count');
     if (masteredEl) masteredEl.textContent = `${state.paperTracedWords.length}/${RULED_PAPER_WORDS.length}`;
     const activeBtn = document.querySelector(`.paper-word-btn[data-paper-word="${state.paperWordIndex % RULED_PAPER_WORDS.length}"]`);
@@ -2671,7 +2601,7 @@ function initRuledPaperCanvas() {
 
     showFeedback(
       'ok',
-      `<strong>Niyamai! +15 🐚 Shells!</strong> Beautiful ${state.paperColorMatch ? 'ink writing &amp; color match' : 'Royal Blue ink writing'} for ${renderColoredWordHtml(wordObj)} (${escapeHtml(wordObj.meaning)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${avgCovPct}%</strong>.`
+      `<strong>Niyamai! +15 ${KAHAVANU_ICON_HTML} Kahavanu!</strong> Beautiful ${state.paperColorMatch ? 'ink writing &amp; color match' : 'Royal Blue ink writing'} for ${renderColoredWordHtml(wordObj)} (${escapeHtml(wordObj.meaning)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${avgCovPct}%</strong>.`
     );
   };
 
@@ -2728,15 +2658,24 @@ function prepareKidSpellPuzzle() {
 }
 
 function renderGamesAgeBanner(activeTier) {
+  const heading =
+    activeTier === '5-10'
+      ? 'Little Cubs Word Arcade (Ages 5–10)'
+      : activeTier === '17+'
+      ? 'Sinhala Academy Interactive Games (Ages 17+)'
+      : 'Expedition Sri Lanka Games (Ages 11–16)';
+  const desc =
+    activeTier === '5-10'
+      ? 'Steer your river canoe, match Sri Lankan pictures, spell words &amp; trace colorful letters!'
+      : activeTier === '17+'
+      ? 'Assemble all 25 districts of Sri Lanka with cultural &amp; culinary discoveries, or explore island vocabulary quests!'
+      : 'Explore iconic Sri Lankan regions, assemble all 25 districts in the jigsaw map, and ride the blue hill-country train!';
+
   return `
     <div class="games-tier-bar">
       <div>
-        <h2>${activeTier === '5-10' ? 'Little Cubs Word Arcade (Ages 5–10)' : 'Expedition Sri Lanka Games (Ages 11–16)'}</h2>
-        <p>${
-          activeTier === '5-10'
-            ? 'Steer your river canoe, match Sri Lankan pictures, spell words &amp; trace colorful letters!'
-            : 'Explore iconic Sri Lankan regions and ride the blue hill-country train while decoding real Sinhala vocabulary!'
-        }</p>
+        <h2>${heading}</h2>
+        <p>${desc}</p>
       </div>
       <div class="games-tier-switch" role="group" aria-label="Switch games age group">
         <button class="games-tier-btn ${activeTier === '5-10' ? 'active' : ''}" data-games-age="5-10" type="button">
@@ -2744,6 +2683,9 @@ function renderGamesAgeBanner(activeTier) {
         </button>
         <button class="games-tier-btn ${activeTier === '11-16' ? 'active' : ''}" data-games-age="11-16" type="button">
           🧭 Ages 11–16
+        </button>
+        <button class="games-tier-btn ${activeTier === '17+' ? 'active' : ''}" data-games-age="17+" type="button">
+          🎓 Ages 17+
         </button>
       </div>
     </div>
@@ -2773,7 +2715,7 @@ function renderKidsGamesView() {
     stageHtml = `
       <div class="quiz-stage">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <span class="unit-level">Round ${(session.kidMatchIndex % all.length) + 1} • 🐚 ${state.shells} Shells</span>
+          <span class="unit-level">Round ${(session.kidMatchIndex % all.length) + 1} • ${KAHAVANU_ICON_HTML} ${state.kidsCoins} Kahavanu</span>
           <button class="action-chip" data-kid-hear="${target.id}" type="button">🔊 Hear Word</button>
         </div>
 
@@ -2812,7 +2754,7 @@ function renderKidsGamesView() {
           <div class="feedback-banner ${session.kidMatchPicked === target.id ? 'ok' : 'err'}">
             ${
               session.kidMatchPicked === target.id
-                ? `<strong>Awesome! +10 🐚</strong> "${escapeHtml(target.word)}" (${escapeHtml(target.phonetic)}) means <strong>${escapeHtml(target.meaning)}</strong>!`
+                ? `<strong>Awesome! +10 ${KAHAVANU_ICON_HTML}</strong> "${escapeHtml(target.word)}" (${escapeHtml(target.phonetic)}) means <strong>${escapeHtml(target.meaning)}</strong>!`
                 : `<strong>Good try!</strong> "${escapeHtml(target.word)}" is <strong>${escapeHtml(target.meaning)}</strong>.`
             }
           </div>
@@ -2888,7 +2830,7 @@ function renderKidsGamesView() {
           <div class="feedback-banner ${session.kidSpellChecked ? 'ok' : 'err'}">
             ${
               session.kidSpellChecked
-                ? `<strong>Niyamai! +15 🐚</strong> You spelled <span class="sinhala-text" style="font-size:18px;font-weight:700">${escapeHtml(builtWord)}</span> (${escapeHtml(puzzle.meaning)})!`
+                ? `<strong>Niyamai! +15 ${KAHAVANU_ICON_HTML}</strong> You spelled <span class="sinhala-text" style="font-size:18px;font-weight:700">${escapeHtml(builtWord)}</span> (${escapeHtml(puzzle.meaning)})!`
                 : `<strong>Almost!</strong> Try putting the letters together to spell <span class="sinhala-text" style="font-size:18px;font-weight:700">${escapeHtml(puzzle.word)}</span>.`
             }
           </div>
@@ -2945,7 +2887,7 @@ function renderKidsGamesView() {
           </div>
           <div style="display:flex;gap:8px">
             <button class="ghost-btn-sm" id="btn-clear-canvas" type="button">Clear</button>
-            <button class="btn btn-warm" style="padding:6px 14px;font-size:13px" data-trace-reward="1" type="button">Done Tracing (+5 🐚)</button>
+            <button class="btn btn-warm" style="padding:6px 14px;font-size:13px" data-trace-reward="1" type="button">Done Tracing (+5 ${KAHAVANU_ICON_HTML})</button>
           </div>
         </div>
 
@@ -2976,11 +2918,133 @@ function renderKidsGamesView() {
   `;
 }
 
+function renderDistrictPuzzleView(activeTier) {
+  const sectionLabel = activeTier === '17+' ? 'Ages 17+ • Sinhala Academy' : 'Ages 11–16 • Young Explorers';
+  return `
+    <div class="district-puzzle-shell">
+      <div class="district-puzzle-topbar">
+        <div class="district-puzzle-meta">
+          <span class="district-puzzle-badge">🧩 25-District Sri Lanka Jigsaw</span>
+          <span class="district-puzzle-reward">
+            +10 ${KAHAVANU_ICON_HTML} Kahavanu per district • +50 ${KAHAVANU_ICON_HTML} completion bonus (${escapeHtml(sectionLabel)})
+          </span>
+        </div>
+        <a
+          class="ghost-btn-sm"
+          href="Open%20game%20objects/district-puzzle/index.html"
+          target="_blank"
+          rel="noopener"
+          title="Open Sri Lanka District Jigsaw in a full browser tab"
+        >
+          ↗ Fullscreen
+        </a>
+      </div>
+      <iframe
+        id="district-puzzle-iframe"
+        class="district-puzzle-iframe"
+        src="Open%20game%20objects/district-puzzle/index.html"
+        title="Discover Sri Lanka — 25-District Jigsaw Puzzle"
+        loading="eager"
+      ></iframe>
+    </div>
+  `;
+}
+
+function initDistrictPuzzleBridge(activeTier) {
+  const iframe = document.getElementById('district-puzzle-iframe');
+  if (!iframe) return () => {};
+
+  let boundDoc = null;
+
+  const syncHeight = () => {
+    try {
+      const doc = iframe.contentDocument;
+      if (!doc || !doc.body) return;
+      const appEl = doc.getElementById('sl-district-puzzle');
+      const targetH = Math.max(820, Math.min(1380, (appEl ? appEl.scrollHeight : doc.body.scrollHeight) + 28));
+      iframe.style.height = `${targetH}px`;
+    } catch {
+      // Ignore cross-origin edge cases
+    }
+  };
+
+  const onPiece = (e) => {
+    const detail = e?.detail || {};
+    const delta = Number(detail.xpDelta) > 0 ? Number(detail.xpDelta) : 10;
+    const placed = Number(detail.placed) || 0;
+    if (placed > (state.districtPuzzlePlaced || 0)) {
+      state.districtPuzzlePlaced = placed;
+    }
+    awardXp(delta, delta, activeTier);
+    const name = detail.district ? `${detail.district} placed!` : 'District placed!';
+    showToast(`🧩 ${name} +${delta} Kahavanu (${placed}/25)`);
+  };
+
+  const onComplete = (e) => {
+    const detail = e?.detail || {};
+    const bonus = Number(detail.xpDelta) > 0 ? Number(detail.xpDelta) : 50;
+    state.districtPuzzlePlaced = 25;
+    awardXp(bonus, bonus, activeTier);
+    showToast(`🏆 All 25 Sri Lankan districts rebuilt! +${bonus} Kahavanu bonus!`);
+  };
+
+  const onLoad = () => {
+    try {
+      const doc = iframe.contentDocument;
+      if (!doc) return;
+      if (boundDoc && boundDoc !== doc) {
+        boundDoc.removeEventListener('ayubowan:puzzle-piece', onPiece);
+        boundDoc.removeEventListener('ayubowan:puzzle-complete', onComplete);
+      }
+      boundDoc = doc;
+      doc.addEventListener('ayubowan:puzzle-piece', onPiece);
+      doc.addEventListener('ayubowan:puzzle-complete', onComplete);
+
+      const countEl = doc.getElementById('slp-count');
+      const curPlaced = Number(countEl?.textContent || 0);
+      if (Number.isFinite(curPlaced) && curPlaced > (state.districtPuzzlePlaced || 0)) {
+        state.districtPuzzlePlaced = curPlaced;
+        saveState();
+      }
+      setTimeout(syncHeight, 120);
+      setTimeout(syncHeight, 500);
+    } catch {
+      // Ignore if iframe is blocked
+    }
+  };
+
+  iframe.addEventListener('load', onLoad);
+  window.addEventListener('resize', syncHeight);
+
+  if (iframe.contentDocument && iframe.contentDocument.readyState === 'complete') {
+    onLoad();
+  }
+
+  return () => {
+    iframe.removeEventListener('load', onLoad);
+    window.removeEventListener('resize', syncHeight);
+    if (boundDoc) {
+      boundDoc.removeEventListener('ayubowan:puzzle-piece', onPiece);
+      boundDoc.removeEventListener('ayubowan:puzzle-complete', onComplete);
+      boundDoc = null;
+    }
+  };
+}
+
 function renderExplorerGamesView() {
-  const tabs = [
-    { id: 'island-expedition', label: '🗺️ Island Expedition Map' },
-    { id: 'ceylon-train', label: '🚂 Ceylon Express Word Trail' }
-  ];
+  const activeTier = state.ageGroup === '17+' ? '17+' : '11-16';
+  const tabs =
+    activeTier === '17+'
+      ? [
+          { id: 'district-puzzle', label: '🧩 Sri Lanka District Jigsaw' },
+          { id: 'island-expedition', label: '🗺️ Island Expedition Map' },
+          { id: 'ceylon-train', label: '🚂 Ceylon Express Word Trail' }
+        ]
+      : [
+          { id: 'island-expedition', label: '🗺️ Island Expedition Map' },
+          { id: 'ceylon-train', label: '🚂 Ceylon Express Word Trail' },
+          { id: 'district-puzzle', label: '🧩 Sri Lanka District Jigsaw' }
+        ];
 
   const expSessionObj = {
     discIndex: session.expDiscIndex,
@@ -2998,7 +3062,9 @@ function renderExplorerGamesView() {
   };
 
   const stageHtml =
-    state.explorerGameMode === 'ceylon-train'
+    state.explorerGameMode === 'district-puzzle'
+      ? renderDistrictPuzzleView(activeTier)
+      : state.explorerGameMode === 'ceylon-train'
       ? renderCeylonTrainView(state, trainSessionObj)
       : renderIslandExpeditionView(state, expSessionObj);
 
@@ -3013,7 +3079,7 @@ function renderExplorerGamesView() {
   session.trainChecked = trainSessionObj.checked;
 
   return `
-    ${renderGamesAgeBanner('11-16')}
+    ${renderGamesAgeBanner(activeTier)}
 
     <div class="mode-tabs">
       ${tabs
@@ -3096,11 +3162,12 @@ function renderAbroadOlderHome(ageId) {
   const attachedCount = videos.filter((v) => Boolean(state.customVideos[v.id])).length;
   const isTeen = ageId === '11-16';
 
-  const { current: explorerRank, next: nextExplorerRank } = getExplorerRank(state.shells);
+  const explorerCoins = state.explorerCoins;
+  const { current: explorerRank, next: nextExplorerRank } = getExplorerRank(explorerCoins);
   const explorerPct = nextExplorerRank
     ? Math.min(
         100,
-        Math.round(((state.shells - explorerRank.minShells) / (nextExplorerRank.minShells - explorerRank.minShells)) * 100)
+        Math.round(((explorerCoins - explorerRank.minShells) / (nextExplorerRank.minShells - explorerRank.minShells)) * 100)
       )
     : 100;
 
@@ -3129,8 +3196,8 @@ function renderAbroadOlderHome(ageId) {
         </div>
 
         <div class="shells-counter-row">
-          <span class="shell-inline-icon">${SHELL_ICON_SVG}</span>
-          <span>${state.shells} Shells • ${attachedCount}/${videos.length} Videos Ready • ${state.sandTracedLetters.length + state.paperTracedWords.length} Writing Done</span>
+          <span class="shell-inline-icon">${KAHAVANU_ICON_HTML}</span>
+          <span>${explorerCoins} Kahavanu • ${attachedCount}/${videos.length} Videos Ready • ${state.explorerDiscoveredIds.length + state.trainSolvedIds.length} Quests Done</span>
         </div>
 
         <div class="rank-progress-wrap">
@@ -3141,7 +3208,7 @@ function renderAbroadOlderHome(ageId) {
                 : 'Max Explorer Rank Achieved! 👑'
             }</span>
             <span>${
-              nextExplorerRank ? `${nextExplorerRank.minShells - state.shells} more shells` : `${state.shells} shells`
+              nextExplorerRank ? `${nextExplorerRank.minShells - explorerCoins} more Kahavanu` : `${explorerCoins} Kahavanu`
             }</span>
           </div>
           <div class="rank-progress-bar">
@@ -3153,12 +3220,12 @@ function renderAbroadOlderHome(ageId) {
         <div class="rank-badges-grid">
           ${explorerRanksList
             .map((r) => {
-              const unlocked = state.shells >= r.minShells;
+              const unlocked = explorerCoins >= r.minShells;
               const isCurrent = r.level === explorerRank.level;
               return `
                 <div
                   class="rank-mini-badge explorer-mini-badge ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''}"
-                  title="Rank ${r.level}: ${escapeHtml(r.title)} (${unlocked ? 'Earned!' : `Earn ${r.minShells} Shells to unlock`})"
+                  title="Rank ${r.level}: ${escapeHtml(r.title)} (${unlocked ? 'Earned!' : `Earn ${r.minShells} Kahavanu to unlock`})"
                 >
                   <img src="${getExplorerRankIconUrl(r)}" alt="${escapeHtml(r.title)}" loading="lazy" />
                 </div>
@@ -3206,18 +3273,20 @@ function renderAbroadOlderHome(ageId) {
   return `
     ${renderAgeSelectorSection()}
 
-    <section class="teacher-banner teacher-banner-grid">
+    <section class="teacher-banner teacher-banner-grid ${isTeen ? 'explorers-hero' : ''}">
       <div>
         <span class="hero-badge">${escapeHtml(ag.label)} • ${escapeHtml(ag.sinhalaTitle)}</span>
-        <h1>Teacher Padmini’s Sinhala Video Library</h1>
+        <h1>${isTeen ? 'Young Explorers Club' : 'Teacher Padmini’s Sinhala Video Library'}</h1>
         <p style="margin:0 0 16px;color:rgba(255,255,255,0.9);max-width:650px">
           ${escapeHtml(ag.pedagogy)} Dedicated placeholder modules are ready below for Teacher Padmini’s upcoming video lessons.
         </p>
         <div class="hero-actions">
           ${
             isTeen
-              ? `<button class="btn btn-warm" data-nav="practice" type="button">Play Expedition Games 🗺️</button>`
-              : `<button class="btn btn-warm" data-nav="script" type="button">Open Script Lab</button>`
+              ? `<button class="btn btn-warm" data-nav="practice" type="button">Play Expedition Games 🗺️</button>
+                 <button class="btn btn-outline-light" data-open-district-puzzle="11-16" type="button">District Jigsaw 🧩</button>`
+              : `<button class="btn btn-warm" data-open-district-puzzle="17+" type="button">Play District Jigsaw 🧩</button>
+                 <button class="btn btn-outline-light" data-nav="script" type="button">Open Script Lab</button>`
           }
           <button class="btn btn-outline-light" data-nav="${isTeen ? 'script' : 'culture'}" type="button">
             ${isTeen ? 'Open Script Lab' : 'Sri Lankan History &amp; Grammar'}
@@ -3983,9 +4052,17 @@ function updateTopbarStats() {
   const statsPill = document.querySelector('.stats-pill');
 
   if (state.track === 'diaspora') {
-    if (xpEl) xpEl.textContent = String(state.shells);
+    const shownCoins =
+      state.view === 'welcome'
+        ? state.shells
+        : state.ageGroup === '5-10'
+        ? state.kidsCoins
+        : state.ageGroup === '11-16'
+        ? state.explorerCoins
+        : state.shells;
+    if (xpEl) xpEl.textContent = String(shownCoins);
     if (statsPill) {
-      statsPill.innerHTML = `<span class="xp-badge"><span class="shell-pill-icon">${SHELL_ICON_SVG}</span> <span id="xp-count">${state.shells}</span> Shells</span>`;
+      statsPill.innerHTML = `<span class="xp-badge"><span class="shell-pill-icon">${KAHAVANU_ICON_HTML}</span> <span id="xp-count">${shownCoins}</span> Kahavanu</span>`;
     }
   } else if (statsPill) {
     statsPill.innerHTML = `<span class="xp-badge"><span id="xp-count">${state.xp}</span> XP</span><span class="divider">•</span><span class="mastered-badge"><span id="mastered-count">${state.masteredIds.length}</span> mastered</span>`;
@@ -4074,6 +4151,124 @@ function updateTopbarStats() {
   });
 }
 
+function renderStatsModalContent() {
+  const { current: kidRank, next: nextKidRank } = getKidsRank(state.kidsCoins);
+  const { current: expRank, next: nextExpRank } = getExplorerRank(state.explorerCoins);
+  const allKidsCards = getAllKidsCards();
+  const totalExpDiscoveries = EXPLORER_MAP_LANDMARKS.reduce((s, l) => s + l.discoveries.length, 0);
+  const kidPct = nextKidRank
+    ? Math.min(100, Math.round(((state.kidsCoins - kidRank.minShells) / (nextKidRank.minShells - kidRank.minShells)) * 100))
+    : 100;
+  const expPct = nextExpRank
+    ? Math.min(100, Math.round(((state.explorerCoins - expRank.minShells) / (nextExpRank.minShells - expRank.minShells)) * 100))
+    : 100;
+  const activeSec = getActiveCoinSection();
+  const activeNext = activeSec === '11-16' ? nextExpRank : nextKidRank;
+  const activeSecCoins = activeSec === '11-16' ? state.explorerCoins : state.kidsCoins;
+  const activeSecShort = activeSec === '11-16' ? '11–16' : '5–10';
+
+  return `
+    <div class="kahavanu-lore-box">
+      <img src="UI%20objects/kahavanu-coin.png" alt="Ancient Sri Lankan Kahavanu gold coin" class="kahavanu-lore-coin" />
+      <div>
+        <div class="kahavanu-lore-kicker">Ancient Sri Lankan Gold Coin</div>
+        <h3>What is a Kahavanu (<span class="sinhala-text">කහවණු</span>)?</h3>
+        <p>
+          The <strong>Kahavanu</strong> was a historic gold coin minted by Sri Lankan kings during the ancient Anuradhapura and Polonnaruwa kingdoms over 1,000 years ago. Stamped with a royal figure holding a lotus flower and symbols of prosperity, you earn Kahavanu inside each learning section to unlock its badges!
+        </p>
+      </div>
+    </div>
+
+    <div class="stats-balance-banner">
+      <div class="stats-balance-left">
+        <img src="UI%20objects/kahavanu-coin.png" alt="" class="stats-balance-coin" />
+        <div>
+          <div class="stats-balance-label">Total Treasury Balance</div>
+          <div class="stats-balance-num">${state.shells} Kahavanu</div>
+        </div>
+      </div>
+      <div class="stats-balance-next">
+        ${
+          activeNext
+            ? `<strong>${Math.max(0, activeNext.minShells - activeSecCoins)}</strong> more to Rank ${activeNext.level} (${activeSecShort})`
+            : `👑 Max Rank (${activeSecShort})!`
+        }
+      </div>
+    </div>
+
+    <div class="stats-ranks-row">
+      <div class="stats-rank-mini">
+        <div class="stats-rank-head">
+          <img src="${getRankIconUrl(kidRank)}" alt="${escapeHtml(kidRank.title)}" />
+          <div>
+            <small>Ages 5–10 • Rank ${kidRank.level}/${kidsRanksList.length}</small>
+            <strong>${escapeHtml(kidRank.title)}</strong>
+            <div class="stats-rank-coins">${state.kidsCoins} Kahavanu earned</div>
+          </div>
+        </div>
+        <div class="stats-mini-bar"><div style="width:${kidPct}%"></div></div>
+      </div>
+
+      <div class="stats-rank-mini">
+        <div class="stats-rank-head">
+          <img src="${getExplorerRankIconUrl(expRank)}" alt="${escapeHtml(expRank.title)}" />
+          <div>
+            <small>Ages 11–16 • Rank ${expRank.level}/${explorerRanksList.length}</small>
+            <strong>${escapeHtml(expRank.title)}</strong>
+            <div class="stats-rank-coins">${state.explorerCoins} Kahavanu earned</div>
+          </div>
+        </div>
+        <div class="stats-mini-bar"><div style="width:${expPct}%"></div></div>
+      </div>
+    </div>
+
+    <div class="stats-metrics-grid">
+      <div class="stats-metric-tile">
+        <span class="sm-icon">🏖️</span>
+        <strong>${state.sandTracedLetters.length}/${SAND_TRAY_LETTERS.length}</strong>
+        <span>Sand Tray Letters</span>
+      </div>
+      <div class="stats-metric-tile">
+        <span class="sm-icon">✒️</span>
+        <strong>${state.paperTracedWords.length}/${RULED_PAPER_WORDS.length}</strong>
+        <span>Ruled Paper Words</span>
+      </div>
+      <div class="stats-metric-tile">
+        <span class="sm-icon">🖼️</span>
+        <strong>${state.kidsCollectedIds.length}/${allKidsCards.length}</strong>
+        <span>Picture Words</span>
+      </div>
+      <div class="stats-metric-tile">
+        <span class="sm-icon">🗺️</span>
+        <strong>${state.explorerDiscoveredIds.length}/${totalExpDiscoveries}</strong>
+        <span>Expedition Words</span>
+      </div>
+      <div class="stats-metric-tile">
+        <span class="sm-icon">🚂</span>
+        <strong>${state.trainSolvedIds.length}/${CEYLON_TRAIN_STOPS.length}</strong>
+        <span>Train Stops Stamped</span>
+      </div>
+      <div class="stats-metric-tile">
+        <span class="sm-icon">🌴</span>
+        <strong>${state.masteredIds.length}</strong>
+        <span>Visitor Phrases (${state.savedIds.length} saved)</span>
+      </div>
+    </div>
+
+    <p class="modal-tip" style="margin-top:14px">
+      <strong>How to earn more Kahavanu:</strong> Trace letters in the Sand Tray (+10), write words on Ruled Paper (+15), catch words on the River Raft (+15), rebuild Sri Lanka’s 25 districts in the District Jigsaw (+10/district, +50 bonus), or explore Expedition Games (+20)!
+    </p>
+  `;
+}
+
+function openStatsModal() {
+  const modal = document.getElementById('stats-modal');
+  const body = document.getElementById('stats-modal-body');
+  if (!modal || !body) return;
+  body.innerHTML = renderStatsModalContent();
+  modal.classList.remove('hidden');
+}
+
 function render() {
   stopPlayback();
   stopSandTrayEngine();
@@ -4106,13 +4301,13 @@ function render() {
       if (state.ageGroup === '5-10') {
         main.innerHTML = renderKidsGamesView();
         if (state.kidsGameMode === 'river-catch') {
-          const curRank = getKidsRank(state.shells).current;
+          const curRank = getKidsRank(state.kidsCoins).current;
           sandTrayCleanup = initRiverRaftGame({
             state,
             rankIconUrl: getRankIconUrl(curRank),
             onWordSolved: (w) => {
-              awardXp(15, 15);
-              showToast(`🐚 +15 Shells for catching ${w.word}!`);
+              awardXp(15, 15, '5-10');
+              showToast(`🪙 +15 Kahavanu for catching ${w.word}!`);
             },
             onSpeakWord: (w) => handleListenText({ sinhala: w.word, phonetic: w.phonetic })
           });
@@ -4121,7 +4316,9 @@ function render() {
         }
       } else {
         main.innerHTML = renderExplorerGamesView();
-        if (state.explorerGameMode === 'ceylon-train') {
+        if (state.explorerGameMode === 'district-puzzle') {
+          sandTrayCleanup = initDistrictPuzzleBridge(state.ageGroup === '17+' ? '17+' : '11-16');
+        } else if (state.explorerGameMode === 'ceylon-train') {
           const curStop = CEYLON_TRAIN_STOPS[state.trainStopIndex % CEYLON_TRAIN_STOPS.length];
           sandTrayCleanup = initCeylonTrainCanvas(curStop.scenery, session.trainBoost);
           session.trainBoost = false;
@@ -4196,11 +4393,28 @@ function bindGlobalEvents() {
     const ageBtn = e.target.closest('[data-pick-age]');
     if (ageBtn) {
       state.ageGroup = ageBtn.dataset.pickAge;
+      if (state.ageGroup === '17+') {
+        state.explorerGameMode = 'district-puzzle';
+      }
       state.view = 'learn';
       saveState();
       const label = AGE_GROUPS.find((a) => a.id === state.ageGroup)?.label || state.ageGroup;
       showToast(`Age group set to ${label}`);
       render();
+      return;
+    }
+
+    // Direct launch into the 25-District Sri Lanka Jigsaw Puzzle (11-16 & 17+)
+    const openPuzzleBtn = e.target.closest('[data-open-district-puzzle]');
+    if (openPuzzleBtn) {
+      const tier = openPuzzleBtn.dataset.openDistrictPuzzle === '17+' ? '17+' : '11-16';
+      state.track = 'diaspora';
+      state.ageGroup = tier;
+      state.explorerGameMode = 'district-puzzle';
+      state.view = 'practice';
+      saveState();
+      render();
+      window.scrollTo(0, 0);
       return;
     }
 
@@ -4312,8 +4526,8 @@ function bindGlobalEvents() {
       const id = kidCollect.dataset.kidCollect;
       if (!state.kidsCollectedIds.includes(id)) {
         state.kidsCollectedIds.push(id);
-        awardXp(5, 5);
-        showToast('🐚 Shell collected! +5 Shells');
+        awardXp(5, 5, '5-10');
+        showToast('🪙 Kahavanu collected! +5 Kahavanu');
         render();
       }
       return;
@@ -4324,6 +4538,9 @@ function bindGlobalEvents() {
     if (gamesAgeBtn) {
       state.ageGroup = gamesAgeBtn.dataset.gamesAge;
       state.track = 'diaspora';
+      if (state.ageGroup === '17+') {
+        state.explorerGameMode = 'district-puzzle';
+      }
       saveState();
       render();
       return;
@@ -4392,8 +4609,8 @@ function bindGlobalEvents() {
         playDiscoveryChime();
         if (!state.explorerDiscoveredIds.includes(disc.id)) {
           state.explorerDiscoveredIds.push(disc.id);
-          awardXp(20, 20);
-          showToast(`🧭 Discovered ${disc.word}! +20 Shells`);
+          awardXp(20, 20, '11-16');
+          showToast(`🧭 Discovered ${disc.word}! +20 Kahavanu`);
         } else {
           showToast(`🧭 Spot-on! ${disc.word} (${disc.english})`);
         }
@@ -4463,8 +4680,8 @@ function bindGlobalEvents() {
         session.trainBoost = true;
         if (!state.trainSolvedIds.includes(stop.id)) {
           state.trainSolvedIds.push(stop.id);
-          awardXp(20, 20);
-          showToast(`🚂 All Aboard! +20 Shells at ${stop.station}!`);
+          awardXp(20, 20, '11-16');
+          showToast(`🚂 All Aboard! +20 Kahavanu at ${stop.station}!`);
         } else {
           showToast(`🚂 Spot-on! ${stop.word} (${stop.english})`);
         }
@@ -4498,8 +4715,8 @@ function bindGlobalEvents() {
       const target = all[session.kidMatchIndex % all.length];
       session.kidMatchPicked = kidMatchPick.dataset.kidMatchPick;
       if (session.kidMatchPicked === target.id) {
-        awardXp(10, 10);
-        showToast('🐚 Niyamai! +10 Shells');
+        awardXp(10, 10, '5-10');
+        showToast('🪙 Niyamai! +10 Kahavanu');
       }
       render();
       return;
@@ -4538,8 +4755,8 @@ function bindGlobalEvents() {
       const attempt = session.kidSpellChosen.map((i) => session.kidSpellTiles[i]).join('');
       session.kidSpellChecked = attempt === puzzle.word;
       if (session.kidSpellChecked) {
-        awardXp(15, 15);
-        showToast('🐚 Word spelled! +15 Shells');
+        awardXp(15, 15, '5-10');
+        showToast('🪙 Word spelled! +15 Kahavanu');
       }
       render();
       return;
@@ -4567,8 +4784,8 @@ function bindGlobalEvents() {
     }
 
     if (e.target.closest('[data-trace-reward]')) {
-      awardXp(5, 5);
-      showToast('🎨 Great tracing! +5 Shells');
+      awardXp(5, 5, '5-10');
+      showToast('🎨 Great tracing! +5 Kahavanu');
       render();
       return;
     }
@@ -4835,11 +5052,41 @@ function bindGlobalEvents() {
   if (closeModalBtn && modal) {
     closeModalBtn.addEventListener('click', () => modal.classList.add('hidden'));
   }
-  if (modal) {
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.classList.add('hidden');
+  const statsModal = document.getElementById('stats-modal');
+  const openStatsBtn = document.getElementById('btn-stats-modal');
+  const closeStatsBtn = document.getElementById('close-stats-modal');
+  if (openStatsBtn && statsModal) {
+    openStatsBtn.addEventListener('click', () => openStatsModal());
+  }
+  if (closeStatsBtn && statsModal) {
+    closeStatsBtn.addEventListener('click', () => statsModal.classList.add('hidden'));
+  }
+  if (statsModal) {
+    statsModal.addEventListener('click', (e) => {
+      if (e.target === statsModal) statsModal.classList.add('hidden');
     });
   }
+  const badgeModal = document.getElementById('badge-unlock-modal');
+  const closeBadgeBtn = document.getElementById('close-badge-unlock-modal');
+  if (closeBadgeBtn && badgeModal) {
+    closeBadgeBtn.addEventListener('click', () => badgeModal.classList.add('hidden'));
+  }
+  if (badgeModal) {
+    badgeModal.addEventListener('click', (e) => {
+      if (e.target === badgeModal || e.target.closest('#btn-badge-continue')) {
+        badgeModal.classList.add('hidden');
+      } else if (e.target.closest('#btn-badge-replay-cheer')) {
+        playBadgeUnlockCheer();
+      }
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (badgeModal) badgeModal.classList.add('hidden');
+      if (statsModal) statsModal.classList.add('hidden');
+      if (modal) modal.classList.add('hidden');
+    }
+  });
 }
 
 if ('speechSynthesis' in window) {
