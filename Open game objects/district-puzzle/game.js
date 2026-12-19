@@ -87,7 +87,7 @@ function renderTray(){
     const art=document.createElement('span');art.className='slp-piece-art';art.append(makePreview(d));btn.append(art);
     const name=document.createElement('strong');text(name,d.name);btn.append(name);
     const si=document.createElement('small');si.lang='si';text(si,d.si);btn.append(si);grid.append(btn);buttons[id]=btn;
-    bindPiecePreview(btn,d,'tray',()=>{if(!state.placed.has(id)&&!drag?.moved){select(id);if(matchMedia('(max-width:640px)').matches)requestAnimationFrame(()=>board.parentElement.scrollIntoView({block:'start',behavior:'smooth'}));}});
+    bindPiecePreview(btn,d,'tray',()=>{if(!state.placed.has(id)&&!drag?.moved){select(id);}});
     btn.addEventListener('pointerdown',e=>beginDrag(e,id,btn));
   });grid.scrollTop=scroll;
 }
@@ -172,12 +172,38 @@ function distanceToPreview(e){
   return Math.hypot(Math.max(r.left-e.clientX,0,e.clientX-r.right),Math.max(r.top-e.clientY,0,e.clientY-r.bottom));
 }
 function pointerInPreview(e){return distanceToPreview(e)===0;}
+function positionDialogToVisibleCenter(dialog){
+  dialog.style.top='';
+  dialog.style.bottom='';
+  dialog.style.margin='';
+  dialog.style.maxHeight='';
+  try{
+    if(window.parent && window.parent!==window && window.frameElement){
+      const rect=window.frameElement.getBoundingClientRect();
+      const parentH=window.parent.innerHeight||window.innerHeight;
+      const isCompact=(window.parent.innerWidth||window.innerWidth)<=760;
+      const safeTop=isCompact?68:72;
+      const safeBottom=isCompact?(parentH-68):(parentH-24);
+      const availH=Math.max(280,safeBottom-safeTop-16);
+      dialog.style.maxHeight=Math.round(availH)+'px';
+      const dlgH=Math.min(dialog.offsetHeight||availH,availH);
+      const safeCenterY=(safeTop+safeBottom)/2;
+      const rawTop=safeCenterY-rect.top-(dlgH/2);
+      const pad=10;
+      const maxTop=Math.max(pad,rect.height-dlgH-pad);
+      const clampedTop=Math.max(pad,Math.min(maxTop,rawTop));
+      dialog.style.top=Math.round(clampedTop)+'px';
+      dialog.style.bottom='auto';
+      dialog.style.margin='0 auto';
+    }
+  }catch{}
+}
 function showReference(d,e,reward=null){
   if(!canExplore(d)||!d.discovery||$('win').open)return;
   const dialog=$('reference-preview'),art=$('preview-art');
   if(dialog.open)return;
   $('preview-earned').hidden=reward===null;
-  text($('preview-earned'),reward===null?'':'✓ +'+reward+' XP');
+  text($('preview-earned'),reward===null?'':'✓ +'+reward+' Kahavanu');
   // Render the very same textured polygon used by the tray and board.
   // Its viewBox zooms into the district without changing its silhouette,
   // artwork, orientation, or alignment with the continuous island map.
@@ -191,31 +217,33 @@ function showReference(d,e,reward=null){
   $('preview-food').hidden=!d.discovery.food;
   text($('preview-food-text'),d.discovery.food||'');
   dialog.showModal();
-  previewDistance=e&&e.pointerType!=='touch'?distanceToPreview(e):null;
-  previewEntered=previewDistance===0;
+  requestAnimationFrame(()=>positionDialogToVisibleCenter(dialog));
+  // Reward popups stay open until explicitly dismissed; hover-away auto-close is for non-reward reference previews only.
+  previewDistance=reward===null&&e&&e.pointerType!=='touch'?distanceToPreview(e):null;
+  previewEntered=reward===null&&previewDistance===0;
 }
 function closeReference(){const dialog=$('reference-preview');if(dialog.open)dialog.close();previewEntered=false;previewDistance=null;}
 // If the trigger lies outside the centered card, allow the pointer to
 // approach it, but dismiss once it intentionally moves farther away.
 document.addEventListener('pointermove',e=>{
-  if(!$('reference-preview').open||e.pointerType!=='mouse')return;
+  if(!$('reference-preview').open||pendingReward||e.pointerType!=='mouse')return;
   const distance=distanceToPreview(e);
   if(distance===0){previewEntered=true;previewDistance=0;}
   else if(previewEntered||(previewDistance!==null&&distance>previewDistance+16))closeReference();
   else if(previewDistance!==null)previewDistance=Math.min(previewDistance,distance);
 },{capture:true,passive:true});
 $('reference-preview').addEventListener('pointerleave',e=>{
-  if(e.pointerType==='mouse'&&previewEntered&&!pointerInPreview(e))closeReference();
+  if(!pendingReward&&e.pointerType==='mouse'&&previewEntered&&!pointerInPreview(e))closeReference();
 });
 $('reference-preview').addEventListener('click',e=>{if(e.target===$('reference-preview')&&!pointerInPreview(e))closeReference();});
 $('reference-preview').addEventListener('close',()=>{
   previewEntered=false;previewDistance=null;
   const reward=pendingReward;pendingReward=null;
   if(!reward)return;
-  if(reward.finished&&state.completed){$('win').showModal();return;}
-  if(matchMedia('(max-width:640px)').matches)requestAnimationFrame(()=>root.querySelector('.slp-tray').scrollIntoView({block:'start',behavior:'smooth'}));
+  if(reward.finished&&state.completed){$('win').showModal();requestAnimationFrame(()=>positionDialogToVisibleCenter($('win')));return;}
 });
 $('preview-close').addEventListener('click',closeReference);
+const previewDoneBtn=$('preview-done');if(previewDoneBtn)previewDoneBtn.addEventListener('click',closeReference);
 function correct(id,e){
   const d=byId[id];if(state.placed.has(id)||id!==state.selected||$('reference-preview').open||$('win').open)return;
   clearHint();startTimer();state.placed.add(id);const earned=state.hinted.has(id)?8:10;state.xp+=earned;
@@ -241,27 +269,109 @@ function placeSelected(targetId,e){
   const p=paths[targetId];if(p){p.classList.remove('slp-wrong');void p.getBoundingClientRect();p.classList.add('slp-wrong');setTimeout(()=>p.classList.remove('slp-wrong'),450);}
   status('Not quite — try a different location for '+byId[state.selected].name+'.');return false;
 }
-function targetAt(x,y){
+function targetAt(x,y,forgiving=false){
   let el=document.elementFromPoint(x,y);
   if(el){let p=el.closest?.('.slp-target');if(p&&map.contains(p))return p.dataset.id;}
   // Small island areas can be hard to hit; use true point-in-path when needed.
-  const rect=map.getBoundingClientRect();if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom)return null;
-  let pt=map.createSVGPoint();pt.x=x;pt.y=y;const ctm=map.getScreenCTM();if(!ctm)return null;pt=pt.matrixTransform(ctm.inverse());
-  if(state.selected&&paths[state.selected]?.isPointInFill?.(pt))return state.selected;
-  for(const d of list){if(paths[d.id]?.isPointInFill?.(pt))return d.id}
+  const rect=map.getBoundingClientRect();if(x<rect.left-20||x>rect.right+20||y<rect.top-20||y>rect.bottom+20)return null;
+  const ctm=map.getScreenCTM();if(!ctm)return null;
+  const inv=ctm.inverse();
+  const checkPt=(px,py)=>{
+    let pt=map.createSVGPoint();pt.x=px;pt.y=py;pt=pt.matrixTransform(inv);
+    if(state.selected&&paths[state.selected]?.isPointInFill?.(pt))return state.selected;
+    for(const d of list){if(paths[d.id]?.isPointInFill?.(pt))return d.id}
+    return null;
+  };
+  const direct=checkPt(x,y);
+  if(direct)return direct;
+  if(forgiving){
+    for(const [ox,oy] of [[0,-14],[0,14],[-14,0],[14,0],[-10,-10],[10,-10],[-10,10],[10,10]]){
+      const hit=checkPt(x+ox,y+oy);
+      if(hit&&hit===state.selected)return hit;
+    }
+  }
   return null;
 }
 function updateHover(id){if(activeHover&&paths[activeHover])paths[activeHover].classList.remove('slp-over');activeHover=id;if(id&&paths[id])paths[id].classList.add('slp-over')}
-function beginDrag(e,id,btn){if(e.pointerType==='touch')return;if(e.button!==0&&e.pointerType==='mouse')return;if(state.placed.has(id))return;drag={id,x:e.clientX,y:e.clientY,pointerId:e.pointerId,btn,moved:false,ghost:null};try{btn.setPointerCapture(e.pointerId)}catch{}}
-function moveDrag(e){if(!drag||e.pointerId!==drag.pointerId)return;const dist=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);if(!drag.moved&&dist<7)return;
-  if(!drag.moved){cancelPieceClick();drag.moved=true;select(drag.id);drag.ghost=document.createElement('div');drag.ghost.className='slp-drag-ghost';drag.ghost.append(makePreview(byId[drag.id]));root.append(drag.ghost);}
-  if(e.cancelable)e.preventDefault();drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';updateHover(targetAt(e.clientX,e.clientY));
+function clearDragHold(){if(drag?.holdTimer){clearTimeout(drag.holdTimer);drag.holdTimer=0;}}
+function activateDrag(clientX,clientY){
+  if(!drag||drag.moved)return;
+  clearDragHold();
+  cancelPieceClick();
+  drag.moved=true;
+  select(drag.id);
+  drag.btn.classList.add('slp-lifting');
+  if(drag.isTouch){
+    root.classList.add('slp-dragging-touch');
+    try{drag.btn.setPointerCapture(drag.pointerId);}catch{}
+  }
+  drag.ghost=document.createElement('div');
+  drag.ghost.className='slp-drag-ghost';
+  drag.ghost.append(makePreview(byId[drag.id]));
+  root.append(drag.ghost);
+  const gy=clientY+(drag.isTouch?-42:0);
+  drag.ghost.style.left=clientX+'px';
+  drag.ghost.style.top=gy+'px';
+  updateHover(targetAt(clientX,gy,drag.isTouch));
 }
-function endDrag(e,cancel=false){if(!drag||e.pointerId!==drag.pointerId)return;let previous=drag;drag=null;previous.ghost?.remove();updateHover(null);try{previous.btn.releasePointerCapture(e.pointerId)}catch{}
+function beginDrag(e,id,btn){
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  if(state.placed.has(id))return;
+  const isTouch=e.pointerType==='touch';
+  drag={id,x:e.clientX,y:e.clientY,curX:e.clientX,curY:e.clientY,pointerId:e.pointerId,btn,isTouch,moved:false,scrolling:false,ghost:null,holdTimer:0};
+  if(isTouch){
+    // Brief hold lifts the piece immediately; swiping left toward the map also lifts immediately.
+    drag.holdTimer=setTimeout(()=>{if(drag&&!drag.moved&&!drag.scrolling)activateDrag(drag.curX,drag.curY);},170);
+  }else{
+    try{btn.setPointerCapture(e.pointerId)}catch{}
+  }
+}
+function moveDrag(e){
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  drag.curX=e.clientX;drag.curY=e.clientY;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y,dist=Math.hypot(dx,dy);
+  if(drag.isTouch&&!drag.moved){
+    if(drag.scrolling)return;
+    if(dist<8)return;
+    // Vertical swipe inside tray = scroll piece list naturally
+    if(Math.abs(dy)>Math.abs(dx)*1.2){
+      clearDragHold();drag.scrolling=true;return;
+    }
+    // Horizontal/diagonal swipe out of tray onto map = drag piece!
+    activateDrag(e.clientX,e.clientY);
+  }else if(!drag.moved){
+    if(dist<7)return;
+    activateDrag(e.clientX,e.clientY);
+  }
+  if(drag.moved){
+    if(e.cancelable)e.preventDefault();
+    const gy=e.clientY+(drag.isTouch?-42:0);
+    drag.ghost.style.left=e.clientX+'px';
+    drag.ghost.style.top=gy+'px';
+    updateHover(targetAt(e.clientX,gy,drag.isTouch));
+  }
+}
+function endDrag(e,cancel=false){
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  clearDragHold();
+  let previous=drag;drag=null;
+  previous.ghost?.remove();
+  previous.btn?.classList.remove('slp-lifting');
+  root.classList.remove('slp-dragging-touch');
+  updateHover(null);
+  try{previous.btn.releasePointerCapture(e.pointerId)}catch{}
   if(cancel)return;
-  if(previous.moved){lastDragClick={id:previous.id,time:performance.now()};const id=targetAt(e.clientX,e.clientY);if(id)placeSelected(id,e);else status('Drop '+byId[previous.id].name+' onto the map, or tap its matching area.');}
+  if(previous.moved){
+    lastDragClick={id:previous.id,time:performance.now()};
+    const dropY=e.clientY+(previous.isTouch?-42:0);
+    const id=targetAt(e.clientX,dropY,previous.isTouch);
+    if(id)placeSelected(id,e);
+    else status('Drop '+byId[previous.id].name+' onto the map, or tap its matching area.');
+  }
 }
-root.addEventListener('pointermove',moveDrag,{passive:false});window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',e=>endDrag(e,true));
+root.addEventListener('pointermove',moveDrag,{passive:false});
+root.addEventListener('touchmove',e=>{if(drag?.moved&&e.cancelable)e.preventDefault();},{passive:false});
+window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',e=>endDrag(e,true));
 function hint(){if(state.completed)return;if(!state.selected){const next=state.order.find(k=>!state.placed.has(k));if(next)select(next);}if(!state.selected)return;clearHint();const d=byId[state.selected];state.hinted.add(d.id);paths[d.id].classList.add('slp-highlight');status('Look for the glowing outline of '+d.name+'. This piece will earn 8 XP.');hintTimeout=setTimeout(clearHint,6500);save();}
 function setMode(mode){state.mode=modes.includes(mode)?mode:'explorer';board.dataset.mode=state.mode;$('mode').value=state.mode;save();}
 function reset(){cancelPieceClick();pendingReward=null;closeReference();pauseTimer();clearHint();state.placed.clear();state.hinted.clear();state.selected=null;state.xp=0;state.elapsed=0;state.started=null;state.completed=false;state.reference=false;board.classList.remove('slp-show-reference');$('reference').setAttribute('aria-pressed','false');state.order=shuffle(list.map(d=>d.id));$('search').value='';syncMap();renderTray();renderSelection();syncStats();status('Select or drag a district from the tray, then place it on the map.');save();}

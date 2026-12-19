@@ -4474,8 +4474,8 @@ canvas#script-canvas {
   background: #f5f4ec;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .district-puzzle-iframe {
-    height: 1120px;
+    height: 760px;
   }
 }

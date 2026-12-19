@@ -2942,7 +2942,7 @@ function renderDistrictPuzzleView(activeTier) {
       <iframe
         id="district-puzzle-iframe"
         class="district-puzzle-iframe"
-        src="Open%20game%20objects/district-puzzle/index.html"
+        src="Open%20game%20objects/district-puzzle/index.html?v=5"
         title="Discover Sri Lanka — 25-District Jigsaw Puzzle"
         loading="eager"
       ></iframe>
@@ -2961,7 +2961,11 @@ function initDistrictPuzzleBridge(activeTier) {
       const doc = iframe.contentDocument;
       if (!doc || !doc.body) return;
       const appEl = doc.getElementById('sl-district-puzzle');
-      const targetH = Math.max(820, Math.min(1380, (appEl ? appEl.scrollHeight : doc.body.scrollHeight) + 28));
+      const isCompact = window.innerWidth <= 760;
+      const minH = isCompact ? 700 : 820;
+      const maxH = isCompact ? 880 : 1240;
+      const measured = (appEl ? appEl.scrollHeight : doc.body.scrollHeight) + 22;
+      const targetH = Math.max(minH, Math.min(maxH, measured));
       iframe.style.height = `${targetH}px`;
     } catch {
       // Ignore cross-origin edge cases
@@ -2976,8 +2980,6 @@ function initDistrictPuzzleBridge(activeTier) {
       state.districtPuzzlePlaced = placed;
     }
     awardXp(delta, delta, activeTier);
-    const name = detail.district ? `${detail.district} placed!` : 'District placed!';
-    showToast(`🧩 ${name} +${delta} Kahavanu (${placed}/25)`);
   };
 
   const onComplete = (e) => {
