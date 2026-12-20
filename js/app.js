@@ -2942,7 +2942,7 @@ function renderDistrictPuzzleView(activeTier) {
       <iframe
         id="district-puzzle-iframe"
         class="district-puzzle-iframe"
-        src="Open%20game%20objects/district-puzzle/index.html?v=6"
+        src="Open%20game%20objects/district-puzzle/index.html?v=7"
         title="Discover Sri Lanka — 25-District Jigsaw Puzzle"
         loading="eager"
       ></iframe>

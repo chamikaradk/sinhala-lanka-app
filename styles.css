@@ -4476,6 +4476,19 @@ canvas#script-canvas {
 
 @media (max-width: 760px) {
   .district-puzzle-iframe {
-    height: 760px;
+    height: 780px;
+  }
+}
+
+@media (max-width: 540px) {
+  .district-puzzle-shell {
+    margin-inline: -8px;
+    border-radius: 12px;
+  }
+  .district-puzzle-topbar {
+    padding: 8px 10px;
+  }
+  .district-puzzle-iframe {
+    height: 800px;
   }
 }
