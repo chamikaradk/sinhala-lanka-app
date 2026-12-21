@@ -203,7 +203,7 @@ function showReference(d,e,reward=null){
   const dialog=$('reference-preview'),art=$('preview-art');
   if(dialog.open)return;
   $('preview-earned').hidden=reward===null;
-  text($('preview-earned'),reward===null?'':'✓ +'+reward+' Kahavanu');
+  text($('preview-earned'),reward===null?'':'✓ +'+reward+' Gold Coins');
   // Render the very same textured polygon used by the tray and board.
   // Its viewBox zooms into the district without changing its silhouette,
   // artwork, orientation, or alignment with the continuous island map.

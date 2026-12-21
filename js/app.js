@@ -24,21 +24,32 @@ import {
   KIDS_RIVER_WORDS,
   EXPLORER_MAP_LANDMARKS,
   CEYLON_TRAIN_STOPS,
+  SOV_BUILDER_DECKS,
   PADMINI_VIDEO_LIBRARY
-} from './abroad_data.js?v=38';
+} from './abroad_data.js?v=55';
 import {
   renderRiverRaftShell,
   initRiverRaftGame,
   renderIslandExpeditionView,
   renderCeylonTrainView,
   initCeylonTrainCanvas,
+  renderSovSentenceBuilderView,
+  initSovSentenceBuilderDnD,
   playTrainWhistle,
   playDiscoveryChime
-} from './games.js?v=29';
+} from './games.js?v=67';
 import {
   speakSinhala,
   findSinhalaVoice,
   stopPlayback,
+  loadAudioManifest,
+  getAudioEngineInfo,
+  getGeminiTtsSettings,
+  saveGeminiTtsSettings,
+  testPlayPackClip,
+  testPlayGeminiTts,
+  GEMINI_TTS_MODELS,
+  GEMINI_TTS_VOICES,
   startSandScratch,
   updateSandScratch,
   stopSandScratch,
@@ -48,8 +59,10 @@ import {
   updatePenScratch,
   stopPenScratch,
   playPaperClearSound,
-  playBadgeUnlockCheer
-} from './audio.js?v=38';
+  playBadgeUnlockCheer,
+  playWheelTick,
+  playWheelLandChime
+} from './audio.js?v=67';
 
 const STORAGE_KEY = 'ayubowan_sinhala_v2';
 
@@ -80,13 +93,14 @@ const defaultState = {
   paperSoundOn: true,
   savedIds: ['v8', 'v14'],
   quizMode: 'mcq', // visitor: mcq | flashcards | builder | roleplay
-  kidsGameMode: 'river-catch', // kids 5-10: river-catch | picture-match | word-spell | color-trace
-  explorerGameMode: 'island-expedition', // 11-16: island-expedition | ceylon-train
+  kidsGameMode: 'river-catch', // kids 5-10: river-catch | picture-match | word-spell | sentence-builder | color-trace
+  explorerGameMode: 'island-expedition', // 11-16 & 17+: island-expedition | ceylon-train | district-puzzle | sentence-builder
   riverWordIndex: 0,
   explorerLandmarkId: EXPLORER_MAP_LANDMARKS[0].id,
   explorerDiscoveredIds: [],
   trainStopIndex: 0,
   trainSolvedIds: [],
+  sovSolvedIds: [],
   districtPuzzlePlaced: 0,
   scriptTab: 'combiner',
   selectedConsonant: 'ක',
@@ -133,7 +147,20 @@ let session = {
   trainTileBank: [],
   trainChosenIndices: [],
   trainChecked: null,
-  trainBoost: false
+  trainBoost: false,
+  // All-ages SOV Sentence Builder session
+  sov: {
+    indexByTier: { '5-10': 0, '11-16': 0, '17+': 0 },
+    bankForId: null,
+    bank: [],
+    slots: [null, null, null],
+    checked: null,
+    feedbackType: null,
+    justEarned: false,
+    demoMode: 'svo',
+    showGuide: true,
+    roleHints: null
+  }
 };
 
 function loadState() {
@@ -188,6 +215,7 @@ function saveState() {
         paperColorMatchV2: state.paperColorMatch,
         explorerDiscoveredIds: state.explorerDiscoveredIds,
         trainSolvedIds: state.trainSolvedIds,
+        sovSolvedIds: state.sovSolvedIds,
         districtPuzzlePlaced: state.districtPuzzlePlaced,
         savedIds: state.savedIds,
         customVideos: state.customVideos
@@ -268,12 +296,12 @@ function openBadgeUnlockModal({ section, rank, nextRank, totalRanks, sectionCoin
       <span class="sinhala-text">සුබ පැතුම්!</span> (Suba Pæthum — Congratulations!)
     </p>
     <p class="badge-unlock-desc">
-      You reached <strong>${sectionCoins} ${KAHAVANU_ICON_HTML} Kahavanu</strong> in <strong>${escapeHtml(sectionLabel)}</strong> and unlocked badge <strong>${rank.level} of ${totalRanks}</strong>!
+      You reached <strong>${sectionCoins} ${KAHAVANU_ICON_HTML} Gold Coins</strong> in <strong>${escapeHtml(sectionLabel)}</strong> and unlocked badge <strong>${rank.level} of ${totalRanks}</strong>!
     </p>
     <div class="badge-unlock-next">
       ${
         nextRank
-          ? `Next badge: <strong>Rank ${nextRank.level} ${escapeHtml(nextRank.title)}</strong> (${remaining} more Kahavanu in this section)`
+          ? `Next badge: <strong>Rank ${nextRank.level} ${escapeHtml(nextRank.title)}</strong> (${remaining} more Gold Coins in this section)`
           : `👑 You unlocked the highest badge in ${escapeHtml(sectionLabel)}!`
       }
     </div>
@@ -424,13 +452,8 @@ function getExplorerRank(shells) {
 }
 
 function handleListenText({ sinhala, phonetic = '', syllables = [], slow = false, containerEl = null }) {
-  const hasVoice = Boolean(findSinhalaVoice());
-  if (!hasVoice && !ttsNoticeShown) {
-    ttsNoticeShown = true;
-    showToast('Speaking phonetic guide (no native Sinhala voice installed on device)');
-  }
   const sylEls = containerEl ? containerEl.querySelectorAll('.syl-chip') : [];
-  speakSinhala({
+  const mode = speakSinhala({
     sinhala,
     phonetic,
     syllables,
@@ -441,6 +464,13 @@ function handleListenText({ sinhala, phonetic = '', syllables = [], slow = false
       });
     }
   });
+  if (mode === 'phonetic' && !ttsNoticeShown) {
+    const info = getAudioEngineInfo();
+    if (!info.manifestLoaded && !info.geminiActive && !findSinhalaVoice()) {
+      ttsNoticeShown = true;
+      showToast('Using phonetic fallback while Google Sinhala audio loads');
+    }
+  }
 }
 
 // ==================== WELCOME HOME PAGE ====================
@@ -496,7 +526,7 @@ function renderWelcomeHome() {
             <div class="summary-icon" aria-hidden="true">🏖️</div>
             <span class="summary-pill">Sand + Ink Paper</span>
           </div>
-          <h3>Practice Letter Writing</h3>
+          <h3>Practice Letters</h3>
           <p>Carve letters in sunlit beach sand with tactile sound effects, then write color-matched words with fountain ink pens.</p>
           <span class="summary-link">Start Writing →</span>
         </button>
@@ -527,10 +557,10 @@ function renderWelcomeHome() {
               <img src="${KIDS_RANK_ICON_BASE}01-little-gecko.png" alt="" />
               <img src="${KIDS_RANK_ICON_BASE}10-royal-lion.png" alt="" />
             </div>
-            <span class="summary-pill">10 Ranks • ${KAHAVANU_ICON_HTML} Kahavanu</span>
+            <span class="summary-pill">10 Ranks • ${KAHAVANU_ICON_HTML} Gold Coins</span>
           </div>
           <h3>Complete Quests and Earn Gold Coins</h3>
-          <p>Collect ancient Sri Lankan Kahavanu gold coins across island quests and writing boards to climb from <em>Little Gecko</em> to <em>Royal Lion</em>.</p>
+          <p>Collect traditional Sri Lankan gold coins across island quests and writing boards to climb from <em>Little Gecko</em> to <em>Royal Lion</em>.</p>
           <span class="summary-link">View Quests &amp; Ranks →</span>
         </button>
 
@@ -584,7 +614,7 @@ function renderWelcomeHome() {
             <span>🎬 Video Library</span>
           </div>
           <ul class="home-track-highlights">
-            <li><strong>Ages 5–10:</strong> Beach sand letter tracing, ink pen words, picture games &amp; Kahavanu rewards</li>
+            <li><strong>Ages 5–10:</strong> Beach sand letter tracing, ink pen words, picture games &amp; Gold Coin rewards</li>
             <li><strong>Ages 11–16:</strong> Step-up your Sinhala with heritage mastery &amp; island chronicles</li>
             <li><strong>Ages 17+ / Advanced:</strong> Teacher Padmini's Video Library for fluent reading &amp; culture</li>
           </ul>
@@ -674,7 +704,7 @@ function renderKidsHome() {
         <span class="hero-badge">Ages 5–10 • Little Cubs (පැටව්)</span>
         <h1>Explore Sri Lanka’s Language &amp; History!</h1>
         <p style="margin:0 0 16px;color:rgba(255,255,255,0.92)">
-          Collect Kahavanu gold coins by matching colorful Sri Lankan pictures, spelling Sinhala words, and unlocking heritage ranks &amp; stickers — no boring phrase drills!
+          Collect Gold Coins by matching colorful Sri Lankan pictures, spelling Sinhala words, and unlocking heritage ranks &amp; stickers — no boring phrase drills!
         </p>
         <div class="hero-actions">
           <button class="btn btn-warm" data-open-chapter="${KIDS_HISTORY_CHAPTERS[0].id}" type="button">
@@ -699,7 +729,7 @@ function renderKidsHome() {
 
         <div class="shells-counter-row">
           <span class="shell-inline-icon">${KAHAVANU_ICON_HTML}</span>
-          <span>${kidsCoins} Kahavanu • ${state.kidsCollectedIds.length}/${allCards.length} Picture Words</span>
+          <span>${kidsCoins} Gold Coins • ${state.kidsCollectedIds.length}/${allCards.length} Picture Words</span>
         </div>
 
         <div class="rank-progress-wrap">
@@ -710,7 +740,7 @@ function renderKidsHome() {
                 : 'Max Rank Achieved! 👑'
             }</span>
             <span>${
-              nextRank ? `${nextRank.minShells - kidsCoins} more Kahavanu` : `${kidsCoins} Kahavanu`
+              nextRank ? `${nextRank.minShells - kidsCoins} more Gold Coins` : `${kidsCoins} Gold Coins`
             }</span>
           </div>
           <div class="rank-progress-bar">
@@ -726,7 +756,7 @@ function renderKidsHome() {
             return `
               <div
                 class="rank-mini-badge ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''}"
-                title="Rank ${r.level}: ${escapeHtml(r.title)} (${unlocked ? 'Earned!' : `Earn ${r.minShells} Kahavanu to unlock`})"
+                title="Rank ${r.level}: ${escapeHtml(r.title)} (${unlocked ? 'Earned!' : `Earn ${r.minShells} Gold Coins to unlock`})"
               >
                 <img src="${getRankIconUrl(r)}" alt="${escapeHtml(r.title)}" loading="lazy" />
               </div>
@@ -757,12 +787,6 @@ function renderKidsHome() {
       </div>
 
       <div class="welipilla-promo-card">
-        <div class="welipilla-promo-art" aria-hidden="true">
-          <div class="welipilla-mini-tray">
-            <span class="sinhala-text">අ</span>
-            <span class="welipilla-mini-stylus">✍️</span>
-          </div>
-        </div>
         <div class="welipilla-promo-copy">
           <div class="welipilla-promo-badges">
             <span class="welipilla-reward-pill">+10 ${KAHAVANU_ICON_HTML} Sand • +15 ${KAHAVANU_ICON_HTML} Ink Paper</span>
@@ -797,7 +821,7 @@ function renderKidsHome() {
             <div class="unit-card">
               <div class="unit-top">
                 <div class="unit-icon">${ch.icon}</div>
-                <span class="unit-level">${collected}/${ch.cards.length} Kahavanu</span>
+                <span class="unit-level">${collected}/${ch.cards.length} Gold Coins</span>
               </div>
               <div>
                 <h3 class="unit-title">${escapeHtml(ch.title)}</h3>
@@ -834,7 +858,7 @@ function renderKidsChapterView() {
         </h2>
         <div style="color:var(--ink-muted);font-size:14px">
           <span class="sinhala-text" style="color:var(--emerald);font-weight:700">${escapeHtml(ch.sinhalaTitle)}</span>
-          • ${collected}/${ch.cards.length} Kahavanu collected
+          • ${collected}/${ch.cards.length} Gold Coins collected
         </div>
       </div>
       <button class="btn btn-warm" data-nav="practice" type="button">
@@ -867,7 +891,7 @@ function renderKidsChapterView() {
               <div class="kids-word-en">${escapeHtml(card.meaning)}</div>
               <div class="kids-history-chip">${escapeHtml(card.historyLink)}</div>
               <button class="btn ${isCollected ? 'btn-outline' : 'btn-primary'}" style="width:100%" data-kid-collect="${card.id}" type="button">
-                ${isCollected ? `${KAHAVANU_ICON_HTML} Kahavanu Collected!` : `Collect Kahavanu (+5 ${KAHAVANU_ICON_HTML})`}
+                ${isCollected ? `${KAHAVANU_ICON_HTML} Gold Coins Collected!` : `Collect Gold Coins (+5 ${KAHAVANU_ICON_HTML})`}
               </button>
             </article>
           `;
@@ -908,13 +932,13 @@ function renderSandTrayView() {
           Traditional Sand Tray
         </h2>
         <div style="color:var(--ink-muted);font-size:14px">
-          In old times, Sri Lankan kids traced letters on a sand tray called "Walipilla" (<span class="sinhala-text">වැලිපිල්ල</span>). Let's trace Sinhala letters on our digital sand tray — earn <strong>+10 ${KAHAVANU_ICON_HTML} Kahavanu</strong> for every accurate letter! • <span id="sand-mastered-count">${state.sandTracedLetters.length}/${SAND_TRAY_LETTERS.length}</span> mastered
+          In old times, Sri Lankan kids traced letters on a sand tray called "Walipilla" (<span class="sinhala-text">වැලිපිල්ල</span>). Let's trace Sinhala letters on our digital sand tray — earn <strong>+10 ${KAHAVANU_ICON_HTML} Gold Coins</strong> for every accurate letter! • <span id="sand-mastered-count">${state.sandTracedLetters.length}/${SAND_TRAY_LETTERS.length}</span> mastered
         </div>
       </div>
       <div class="sand-header-right">
         <div class="sand-shells-pill">
           <span class="shell-inline-icon">${KAHAVANU_ICON_HTML}</span>
-          <span>${getSectionCoins()} Kahavanu</span>
+          <span>${getSectionCoins()} Gold Coins</span>
         </div>
         <button class="btn btn-outline sand-skip-btn" data-open-ruled-paper="1" type="button">
           Skip Sand Board → Ruled Paper ✒️
@@ -1657,11 +1681,11 @@ function initSandTrayCanvas() {
       }
       awardXp(10, 10);
       if (state.sandSoundOn) playSandSuccessChime();
-      showToast(`🪙 Niyamai! +10 Kahavanu for tracing ${item.letter}!`);
+      showToast(`🪙 Niyamai! +10 Gold Coins for tracing ${item.letter}!`);
 
-      // Update live Kahavanu pill, header mastered count & letter checkmarks
+      // Update live Gold Coins pill, header mastered count & letter checkmarks
       const shellPill = document.querySelector('.sand-shells-pill span:last-child');
-      if (shellPill) shellPill.textContent = `${getSectionCoins()} Kahavanu`;
+      if (shellPill) shellPill.textContent = `${getSectionCoins()} Gold Coins`;
       const masteredEl = document.getElementById('sand-mastered-count');
       if (masteredEl) masteredEl.textContent = `${state.sandTracedLetters.length}/${SAND_TRAY_LETTERS.length}`;
       const activeBtn = document.querySelector(`.sand-letter-btn[data-sand-letter="${state.sandLetterIndex % SAND_TRAY_LETTERS.length}"]`);
@@ -1704,7 +1728,7 @@ function initSandTrayCanvas() {
       } else {
         showFeedback(
           'ok',
-          `<strong>Niyamai! +10 ${KAHAVANU_ICON_HTML} Kahavanu!</strong> Wonderful beach-sand tracing of <span class="sinhala-text" style="font-size:20px;font-weight:700">${item.letter}</span> (${escapeHtml(item.sound)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${covPct}%</strong>.`
+          `<strong>Niyamai! +10 ${KAHAVANU_ICON_HTML} Gold Coins!</strong> Wonderful beach-sand tracing of <span class="sinhala-text" style="font-size:20px;font-weight:700">${item.letter}</span> (${escapeHtml(item.sound)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${covPct}%</strong>.`
         );
       }
     } else if (centerPrecision < 0.68 || groovePrecision < 0.6) {
@@ -1760,8 +1784,231 @@ function renderColoredWordHtml(wordObj) {
     .join('');
 }
 
+let paperReelSpinning = false;
+let paperReelRaf = null;
+
+function renderPaperWordPicker(activeIdx, wordObj, isMastered, colorMatchOn) {
+  const n = RULED_PAPER_WORDS.length;
+  const masteredCount = state.paperTracedWords.length;
+  const pct = Math.round((masteredCount / n) * 100);
+
+  return `
+    <div class="paper-unified-top" aria-label="Word selector and writing controls">
+      <div class="paper-wheel-kicker-row">
+        <span class="paper-wheel-kicker">✨ Word Challenge</span>
+        <span class="paper-wheel-progress-pill" id="paper-wheel-progress-pill">${masteredCount}/${n} Achievements</span>
+      </div>
+
+      <div class="paper-wheel-progress-bar" aria-label="Words mastered progress">
+        <div id="paper-wheel-progress-fill" style="width:${pct}%"></div>
+      </div>
+
+      <div class="paper-reel-window" id="paper-reel-window" aria-live="polite">
+        <div class="paper-reel-fade paper-reel-fade-l" aria-hidden="true"></div>
+        <div class="paper-reel-fade paper-reel-fade-r" aria-hidden="true"></div>
+        <div class="paper-reel-static" id="paper-reel-content">
+          <div class="paper-reel-card is-settled">
+            <span class="paper-wheel-sug-emoji">${wordObj.icon}</span>
+            <div style="min-width:0;flex:1">
+              <div class="paper-wheel-sug-word">
+                <span class="sinhala-text">${renderColoredWordHtml(wordObj)}</span>
+                <span class="paper-wheel-sug-meaning">${escapeHtml(wordObj.meaning)} (${escapeHtml(wordObj.phonetic)})</span>
+              </div>
+            </div>
+            <button
+              class="paper-hear-icon-btn"
+              data-speak-glyph="${escapeHtml(wordObj.word)}"
+              data-speak-phonetic="${escapeHtml(wordObj.phonetic)}"
+              type="button"
+              title="Hear ${escapeHtml(wordObj.word)}"
+              aria-label="Hear ${escapeHtml(wordObj.word)}"
+            >
+              🔊
+            </button>
+            <span class="paper-wheel-sug-status ${isMastered ? 'done' : ''}" id="paper-wheel-sug-status">
+              ${isMastered ? '✓ Earned' : `+15 ${KAHAVANU_ICON_HTML}`}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="paper-controls-row">
+        <button class="btn btn-warm btn-compact" id="btn-paper-spin" data-paper-spin="1" type="button">
+          🎲 Random Word
+        </button>
+        <button
+          class="ghost-btn-sm ${colorMatchOn ? 'sand-toggle-on' : ''}"
+          data-paper-toggle-color-match="1"
+          type="button"
+          aria-pressed="${colorMatchOn ? 'true' : 'false'}"
+        >
+          ${colorMatchOn ? '🎨 Color Match: On ✓' : '🎨 Level up by adding color matching'}
+        </button>
+        <button
+          class="ghost-btn-sm ${state.paperShowGuide ? 'sand-toggle-on' : ''}"
+          id="btn-paper-toggle-guide"
+          type="button"
+        >
+          ${state.paperShowGuide ? '👁 Guide: On' : '👁 Guide: Off'}
+        </button>
+        <button
+          class="ghost-btn-sm ${state.paperSoundOn ? 'sand-toggle-on' : ''}"
+          id="btn-paper-toggle-sound"
+          type="button"
+        >
+          ${state.paperSoundOn ? '🔊 Sound: On' : '🔇 Sound: Off'}
+        </button>
+      </div>
+
+      ${
+        colorMatchOn
+          ? `
+        <div class="paper-color-legend paper-color-legend-inline" aria-label="Required ink colors for each letter">
+          <span class="legend-prefix">Match colors:</span>
+          ${wordObj.letters
+            .map((ltr) => {
+              const col = getInkColor(ltr.colorId);
+              return `
+                <button
+                  class="color-legend-chip"
+                  style="--chip-col:${col.hex}"
+                  data-pick-pen-color="${col.id}"
+                  type="button"
+                  title="Pick ${escapeHtml(col.name)} ink for ${escapeHtml(ltr.char)}"
+                >
+                  <span class="legend-dot" style="background:${col.hex}"></span>
+                  <span class="sinhala-text" style="font-size:15px;font-weight:700">${escapeHtml(ltr.char)}</span>
+                  <span>${escapeHtml(col.name)}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `
+          : ''
+      }
+    </div>
+  `;
+}
+
+function spinPaperWordReel() {
+  if (paperReelSpinning) return;
+  const winEl = document.getElementById('paper-reel-window');
+  const contentEl = document.getElementById('paper-reel-content');
+  if (!winEl || !contentEl) return;
+
+  const n = RULED_PAPER_WORDS.length;
+  const curIdx = state.paperWordIndex % n;
+
+  // Prefer unmastered words different from current
+  const unmasteredIndices = RULED_PAPER_WORDS
+    .map((w, i) => (state.paperTracedWords.includes(w.id) ? -1 : i))
+    .filter((i) => i >= 0);
+  let pool = unmasteredIndices.filter((i) => i !== curIdx);
+  if (!pool.length) {
+    pool = unmasteredIndices.length ? unmasteredIndices : RULED_PAPER_WORDS.map((_, i) => i).filter((i) => i !== curIdx);
+  }
+  const targetIdx = pool[Math.floor(Math.random() * pool.length)];
+
+  // Build horizontal track: index 0 is the winning word (leftmost), last index is the current word (rightmost).
+  // Animating translateX from -startX -> 0 moves words smoothly from LEFT to RIGHT and settles on index 0!
+  const steps = 14;
+  const sequence = [targetIdx];
+  for (let i = 1; i < steps; i++) {
+    let pick = Math.floor(Math.random() * n);
+    if (pick === sequence[i - 1]) pick = (pick + 1) % n;
+    sequence.push(pick);
+  }
+  sequence.push(curIdx);
+
+  const slotW = Math.max(260, winEl.clientWidth);
+  const trackHtml = sequence
+    .map((idx) => {
+      const w = RULED_PAPER_WORDS[idx];
+      const done = state.paperTracedWords.includes(w.id);
+      return `
+        <div class="paper-reel-item" style="width:${slotW}px">
+          <div class="paper-reel-card">
+            <span class="paper-wheel-sug-emoji">${w.icon}</span>
+            <div style="min-width:0;flex:1">
+              <div class="paper-wheel-sug-label">Choosing Your Word…</div>
+              <div class="paper-wheel-sug-word">
+                <span class="sinhala-text">${renderColoredWordHtml(w)}</span>
+                <span class="paper-wheel-sug-meaning">${escapeHtml(w.meaning)} • ${escapeHtml(w.phonetic)}</span>
+              </div>
+            </div>
+            <span class="paper-wheel-sug-status ${done ? 'done' : ''}">
+              ${done ? '✓ Earned' : `+15 ${KAHAVANU_ICON_HTML}`}
+            </span>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  paperReelSpinning = true;
+  winEl.classList.add('is-rolling');
+  const spinBtn = document.getElementById('btn-paper-spin');
+  if (spinBtn) {
+    spinBtn.disabled = true;
+    spinBtn.textContent = '🎲 Picking…';
+  }
+
+  const startOffset = -(sequence.length - 1) * slotW;
+  contentEl.className = 'paper-reel-track';
+  contentEl.style.width = `${sequence.length * slotW}px`;
+  contentEl.style.transform = `translate3d(${startOffset}px, 0, 0)`;
+  contentEl.innerHTML = trackHtml;
+
+  const duration = 1450;
+  const startTime = performance.now();
+  let lastSlotPassed = sequence.length - 1;
+
+  const step = (now) => {
+    const elapsed = now - startTime;
+    const t = Math.min(1, elapsed / duration);
+    // Smooth quartic ease-out moving LEFT -> RIGHT (from startOffset up to 0)
+    const eased = 1 - Math.pow(1 - t, 4);
+    const curX = startOffset * (1 - eased);
+
+    const liveTrack = document.getElementById('paper-reel-content');
+    if (!liveTrack) {
+      paperReelSpinning = false;
+      paperReelRaf = null;
+      return;
+    }
+    liveTrack.style.transform = `translate3d(${curX.toFixed(1)}px, 0, 0)`;
+
+    const slotPassed = Math.round(Math.abs(curX) / slotW);
+    if (slotPassed !== lastSlotPassed) {
+      lastSlotPassed = slotPassed;
+      if (state.paperSoundOn) playWheelTick();
+    }
+
+    if (t < 1) {
+      paperReelRaf = requestAnimationFrame(step);
+    } else {
+      paperReelRaf = null;
+      paperReelSpinning = false;
+      state.paperWordIndex = targetIdx;
+      if (state.paperSoundOn) playWheelLandChime();
+      const chosen = RULED_PAPER_WORDS[targetIdx];
+      render();
+      const freshWin = document.getElementById('paper-reel-window');
+      if (freshWin) {
+        freshWin.classList.add('just-settled');
+        setTimeout(() => freshWin.classList.remove('just-settled'), 650);
+      }
+      showToast(`🎲 Your pick: ${chosen.icon} ${chosen.word} (${chosen.meaning})!`);
+    }
+  };
+
+  paperReelRaf = requestAnimationFrame(step);
+}
+
 function renderRuledPaperView() {
-  const wordObj = RULED_PAPER_WORDS[state.paperWordIndex % RULED_PAPER_WORDS.length];
+  const activeIdx = state.paperWordIndex % RULED_PAPER_WORDS.length;
+  const wordObj = RULED_PAPER_WORDS[activeIdx];
   const isMastered = state.paperTracedWords.includes(wordObj.id);
   const colorMatchOn = Boolean(state.paperColorMatch);
   if (!colorMatchOn) state.paperPenColorId = 'blue';
@@ -1780,141 +2027,48 @@ function renderRuledPaperView() {
         <div style="color:var(--ink-muted);font-size:14px">
           ${
             colorMatchOn
-              ? `Trace 2–3 letter Sinhala words with a fountain ink pen and <strong>match each letter's color</strong> — earn <strong>+15 ${KAHAVANU_ICON_HTML} Kahavanu</strong> per word!`
-              : `Trace 2–3 letter Sinhala words neatly using <strong>Royal Blue ink</strong> — earn <strong>+15 ${KAHAVANU_ICON_HTML} Kahavanu</strong> per word!`
+              ? `Trace 2–3 letter Sinhala words with a fountain ink pen and <strong>match each letter's color</strong> — earn <strong>+15 ${KAHAVANU_ICON_HTML} Gold Coins</strong> per word!`
+              : `Trace 2–3 letter Sinhala words neatly using <strong>Royal Blue ink</strong> — earn <strong>+15 ${KAHAVANU_ICON_HTML} Gold Coins</strong> per word!`
           }
           • <span id="paper-mastered-count">${state.paperTracedWords.length}/${RULED_PAPER_WORDS.length}</span> mastered
         </div>
       </div>
       <div class="sand-shells-pill">
         <span class="shell-inline-icon">${KAHAVANU_ICON_HTML}</span>
-        <span>${getSectionCoins()} Kahavanu</span>
+        <span>${getSectionCoins()} Gold Coins</span>
       </div>
     </div>
 
-    <div class="paper-word-strip" role="listbox" aria-label="Choose a Sinhala word to trace">
-      ${RULED_PAPER_WORDS.map((w, idx) => {
-        const active = idx === state.paperWordIndex % RULED_PAPER_WORDS.length;
-        const done = state.paperTracedWords.includes(w.id);
-        return `
-          <button
-            class="paper-word-btn ${active ? 'active' : ''} ${done ? 'done' : ''}"
-            data-paper-word="${idx}"
-            type="button"
-            title="${escapeHtml(w.word)} (${escapeHtml(w.phonetic)}) — ${escapeHtml(w.meaning)}"
-          >
-            <span class="paper-word-emoji">${w.icon}</span>
-            <span class="paper-word-si">${renderColoredWordHtml(w)}</span>
-            ${done ? '<span class="sand-done-dot" aria-label="Mastered">✓</span>' : ''}
-          </button>
-        `;
-      }).join('')}
-    </div>
+    <div class="sand-stage-card paper-unified-stage">
+      ${renderPaperWordPicker(activeIdx, wordObj, isMastered, colorMatchOn)}
 
-    <div class="sand-stage-card">
-      <div class="sand-prompt-bar">
-        <div class="sand-prompt-left">
-          <div class="paper-active-word-badge" aria-label="${escapeHtml(wordObj.word)}">
-            ${renderColoredWordHtml(wordObj)}
+      ${
+        colorMatchOn
+          ? `
+        <div class="pen-palette-bar" role="group" aria-label="Select ink pen color">
+          <div class="pen-palette-label">
+            ✒️ Ink Pen: <strong id="active-pen-name" style="color:${activePen.hex}">${escapeHtml(activePen.name)}</strong>
           </div>
-          <div>
-            <div class="sand-prompt-title">
-              ${wordObj.icon} <strong>${escapeHtml(wordObj.meaning)}</strong>
-              <span style="color:var(--emerald);font-weight:700;font-size:15px">(${escapeHtml(wordObj.phonetic)})</span>
-              ${isMastered ? `<span class="sand-mastered-tag">${KAHAVANU_ICON_HTML} Mastered</span>` : ''}
-            </div>
-            ${
-              colorMatchOn
-                ? `
-              <div class="paper-color-legend" aria-label="Required ink colors for each letter">
-                <span class="legend-prefix">Match colors:</span>
-                ${wordObj.letters
-                  .map((ltr) => {
-                    const col = getInkColor(ltr.colorId);
-                    return `
-                      <button
-                        class="color-legend-chip"
-                        style="--chip-col:${col.hex}"
-                        data-pick-pen-color="${col.id}"
-                        type="button"
-                        title="Pick ${escapeHtml(col.name)} ink for ${escapeHtml(ltr.char)}"
-                      >
-                        <span class="legend-dot" style="background:${col.hex}"></span>
-                        <span class="sinhala-text" style="font-size:16px;font-weight:700">${escapeHtml(ltr.char)}</span>
-                        <span>${escapeHtml(col.name)}</span>
-                      </button>
-                    `;
-                  })
-                  .join('')}
-              </div>
-            `
-                : `
-              <div class="paper-color-legend">
-                <span class="legend-prefix" style="color:${activePen.hex}">✒️ Blue Ink Mode:</span>
-                <span style="font-size:12.5px;color:var(--ink-muted)">Color matching is off — write all letters cleanly in Royal Blue ink.</span>
-              </div>
-            `
-            }
-          </div>
-        </div>
-        <div class="sand-prompt-controls">
-          <button
-            class="action-chip"
-            data-speak-glyph="${escapeHtml(wordObj.word)}"
-            data-speak-phonetic="${escapeHtml(wordObj.phonetic)}"
-            type="button"
-          >
-            🔊 Hear Word
-          </button>
-          <button
-            class="ghost-btn-sm ${colorMatchOn ? 'sand-toggle-on' : ''}"
-            data-paper-toggle-color-match="1"
-            type="button"
-            aria-pressed="${colorMatchOn ? 'true' : 'false'}"
-          >
-            ${colorMatchOn ? '🎨 Level up by adding color matching (On ✓)' : '🎨 Level up by adding color matching'}
-          </button>
-          <button
-            class="ghost-btn-sm ${state.paperShowGuide ? 'sand-toggle-on' : ''}"
-            id="btn-paper-toggle-guide"
-            type="button"
-          >
-            ${state.paperShowGuide ? '👁 Guide: On' : '👁 Guide: Off'}
-          </button>
-          <button
-            class="ghost-btn-sm ${state.paperSoundOn ? 'sand-toggle-on' : ''}"
-            id="btn-paper-toggle-sound"
-            type="button"
-          >
-            ${state.paperSoundOn ? '🔊 Pen Sound: On' : '🔇 Pen Sound: Off'}
-          </button>
-        </div>
-      </div>
-
-      <div class="pen-palette-bar" role="group" aria-label="Select ink pen color">
-        <div class="pen-palette-label">
-          ✒️ Ink Pen: <strong id="active-pen-name" style="color:${activePen.hex}">${escapeHtml(activePen.name)}</strong>
-          ${!colorMatchOn ? '<span style="font-size:12px;color:var(--ink-soft);margin-left:6px">(Blue ink only)</span>' : ''}
-        </div>
-        <div class="pen-swatches">
-          ${(colorMatchOn ? INK_PEN_COLORS : [getInkColor('blue')])
-            .map(
+          <div class="pen-swatches">
+            ${INK_PEN_COLORS.map(
               (col) => `
-            <button
-              class="pen-color-btn ${activePen.id === col.id ? 'active' : ''}"
-              data-pick-pen-color="${col.id}"
-              style="--pen-hex:${col.hex}"
-              type="button"
-              title="${escapeHtml(col.name)} Ink Pen"
-            >
-              <span class="pen-nib-dot" style="background:${col.hex}"></span>
-              <span class="pen-color-name">${escapeHtml(col.name.split(' ')[1] || col.name)}</span>
-            </button>
-          `
-            )
-            .join('')}
+              <button
+                class="pen-color-btn ${activePen.id === col.id ? 'active' : ''}"
+                data-pick-pen-color="${col.id}"
+                style="--pen-hex:${col.hex}"
+                type="button"
+                title="${escapeHtml(col.name)} Ink Pen"
+              >
+                <span class="pen-nib-dot" style="background:${col.hex}"></span>
+                <span class="pen-color-name">${escapeHtml(col.name.split(' ')[1] || col.name)}</span>
+              </button>
+            `
+            ).join('')}
+          </div>
         </div>
-      </div>
+      `
+          : ''
+      }
 
       <div class="ruled-notebook-wrap">
         <div class="ruled-notebook-shell">
@@ -1994,6 +2148,11 @@ function initRuledPaperCanvas() {
   unionCorridor.width = W;
   unionCorridor.height = H;
   const unionCorridorCtx = unionCorridor.getContext('2d', { willReadFrequently: true });
+
+  const wordGuideLayer = document.createElement('canvas');
+  wordGuideLayer.width = W;
+  wordGuideLayer.height = H;
+  const wordGuideCtx = wordGuideLayer.getContext('2d');
 
   let letterLayouts = [];
   let strokeHistory = [];
@@ -2183,6 +2342,58 @@ function initRuledPaperCanvas() {
         guideCtx: gCtx
       };
     });
+
+    // Pre-render merged, more transparent letter guides with outer-margin-only dotted outlines
+    // (zero internal overlapping dotted seams inside Sinhala glyph loops)
+    wordGuideCtx.clearRect(0, 0, W, H);
+    const mergedSil = document.createElement('canvas');
+    mergedSil.width = W;
+    mergedSil.height = H;
+    const msCtx = mergedSil.getContext('2d');
+    for (const l of letterLayouts) {
+      msCtx.drawImage(l.guideCanvas, 0, 0);
+    }
+
+    const tmpLayer = document.createElement('canvas');
+    tmpLayer.width = W;
+    tmpLayer.height = H;
+    const tCtx = tmpLayer.getContext('2d');
+
+    for (const l of letterLayouts) {
+      // 1. Soft, translucent merged fill (no double-darkening at internal glyph overlaps)
+      tCtx.globalCompositeOperation = 'source-over';
+      tCtx.clearRect(0, 0, W, H);
+      tCtx.drawImage(l.guideCanvas, 0, 0);
+      tCtx.globalCompositeOperation = 'source-in';
+      tCtx.fillStyle = l.colorObj.hex;
+      tCtx.fillRect(0, 0, W, H);
+      wordGuideCtx.save();
+      wordGuideCtx.globalAlpha = 0.13;
+      wordGuideCtx.drawImage(tmpLayer, 0, 0);
+      wordGuideCtx.restore();
+
+      // 2. Dotted outline strictly along the outer margin meeting the paper
+      //    (punching out mergedSil erases 100% of overlapping interior dotted seams)
+      tCtx.globalCompositeOperation = 'source-over';
+      tCtx.clearRect(0, 0, W, H);
+      tCtx.save();
+      tCtx.font = l.fontSpec;
+      tCtx.textAlign = 'left';
+      tCtx.textBaseline = 'alphabetic';
+      tCtx.lineJoin = 'round';
+      tCtx.setLineDash([4.5, 4.5]);
+      tCtx.lineWidth = 3.2;
+      tCtx.strokeStyle = l.colorObj.hex;
+      tCtx.strokeText(l.char, l.drawX, l.drawY);
+      tCtx.restore();
+      tCtx.globalCompositeOperation = 'destination-out';
+      tCtx.drawImage(mergedSil, 0, 0);
+
+      wordGuideCtx.save();
+      wordGuideCtx.globalAlpha = 0.34;
+      wordGuideCtx.drawImage(tmpLayer, 0, 0);
+      wordGuideCtx.restore();
+    }
   }
 
   function clearInkBuffers() {
@@ -2288,24 +2499,9 @@ function initRuledPaperCanvas() {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(paperBg, 0, 0);
 
-    // Draw color-coded translucent letter guides on the ruled paper
+    // Draw pre-merged translucent letter guides with outer-margin-only dotted outline
     if (state.paperShowGuide) {
-      for (const l of letterLayouts) {
-        ctx.save();
-        ctx.font = l.fontSpec;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillStyle = l.colorObj.guideTint;
-        ctx.fillText(l.char, l.drawX, l.drawY);
-
-        // Subtle colored dotted outline so each letter's target color is unmistakable
-        ctx.setLineDash([4, 4]);
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = l.colorObj.hex;
-        ctx.globalAlpha = 0.45;
-        ctx.strokeText(l.char, l.drawX, l.drawY);
-        ctx.restore();
-      }
+      ctx.drawImage(wordGuideLayer, 0, 0);
     }
 
     // Composite user's fountain ink strokes on top
@@ -2450,7 +2646,7 @@ function initRuledPaperCanvas() {
     state.paperSoundOn = !state.paperSoundOn;
     if (!state.paperSoundOn) stopPenScratch();
     if (soundToggleBtn) {
-      soundToggleBtn.textContent = state.paperSoundOn ? '🔊 Pen Sound: On' : '🔇 Pen Sound: Off';
+      soundToggleBtn.textContent = state.paperSoundOn ? '🔊 Sound: On' : '🔇 Sound: Off';
       soundToggleBtn.classList.toggle('sand-toggle-on', state.paperSoundOn);
     }
   };
@@ -2571,16 +2767,20 @@ function initRuledPaperCanvas() {
     }
     awardXp(15, 15);
     if (state.paperSoundOn) playSandSuccessChime();
-    showToast(`🪙 Niyamai! +15 Kahavanu for writing ${wordObj.word}!`);
+    showToast(`🪙 Niyamai! +15 Gold Coins for writing ${wordObj.word}!`);
 
     const shellPill = document.querySelector('.sand-shells-pill span:last-child');
-    if (shellPill) shellPill.textContent = `${getSectionCoins()} Kahavanu`;
+    if (shellPill) shellPill.textContent = `${getSectionCoins()} Gold Coins`;
     const masteredEl = document.getElementById('paper-mastered-count');
     if (masteredEl) masteredEl.textContent = `${state.paperTracedWords.length}/${RULED_PAPER_WORDS.length}`;
-    const activeBtn = document.querySelector(`.paper-word-btn[data-paper-word="${state.paperWordIndex % RULED_PAPER_WORDS.length}"]`);
-    if (activeBtn && !activeBtn.classList.contains('done')) {
-      activeBtn.classList.add('done');
-      activeBtn.insertAdjacentHTML('beforeend', '<span class="sand-done-dot" aria-label="Mastered">✓</span>');
+    const wheelPill = document.getElementById('paper-wheel-progress-pill');
+    if (wheelPill) wheelPill.textContent = `${state.paperTracedWords.length}/${RULED_PAPER_WORDS.length} Achievements`;
+    const wheelFill = document.getElementById('paper-wheel-progress-fill');
+    if (wheelFill) wheelFill.style.width = `${Math.round((state.paperTracedWords.length / RULED_PAPER_WORDS.length) * 100)}%`;
+    const sugStatus = document.getElementById('paper-wheel-sug-status');
+    if (sugStatus) {
+      sugStatus.classList.add('done');
+      sugStatus.textContent = '✓ Earned';
     }
 
     // Confetti in the 5 fountain-pen ink colors!
@@ -2601,7 +2801,7 @@ function initRuledPaperCanvas() {
 
     showFeedback(
       'ok',
-      `<strong>Niyamai! +15 ${KAHAVANU_ICON_HTML} Kahavanu!</strong> Beautiful ${state.paperColorMatch ? 'ink writing &amp; color match' : 'Royal Blue ink writing'} for ${renderColoredWordHtml(wordObj)} (${escapeHtml(wordObj.meaning)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${avgCovPct}%</strong>.`
+      `<strong>Niyamai! +15 ${KAHAVANU_ICON_HTML} Gold Coins!</strong> Beautiful ${state.paperColorMatch ? 'ink writing &amp; color match' : 'Royal Blue ink writing'} for ${renderColoredWordHtml(wordObj)} (${escapeHtml(wordObj.meaning)}) — Trail Accuracy: <strong>${accPct}%</strong> • Coverage: <strong>${avgCovPct}%</strong>.`
     );
   };
 
@@ -2666,10 +2866,10 @@ function renderGamesAgeBanner(activeTier) {
       : 'Expedition Sri Lanka Games (Ages 11–16)';
   const desc =
     activeTier === '5-10'
-      ? 'Steer your river canoe, match Sri Lankan pictures, spell words &amp; trace colorful letters!'
+      ? 'Steer your river canoe, match Sri Lankan pictures, spell words, build SOV sentences &amp; trace colorful letters!'
       : activeTier === '17+'
-      ? 'Assemble all 25 districts of Sri Lanka with cultural &amp; culinary discoveries, or explore island vocabulary quests!'
-      : 'Explore iconic Sri Lankan regions, assemble all 25 districts in the jigsaw map, and ride the blue hill-country train!';
+      ? 'Assemble all 25 districts of Sri Lanka, build fluent Sinhala SOV sentences, or explore island vocabulary quests!'
+      : 'Explore iconic Sri Lankan regions, build Sinhala SOV sentences, assemble all 25 districts &amp; ride the hill-country train!';
 
   return `
     <div class="games-tier-bar">
@@ -2695,6 +2895,7 @@ function renderGamesAgeBanner(activeTier) {
 function renderKidsGamesView() {
   const tabs = [
     { id: 'river-catch', label: '🛶 River Raft Word Catch' },
+    { id: 'sentence-builder', label: '🧱 Sentence Builder (SOV)' },
     { id: 'picture-match', label: '🎯 Picture Match' },
     { id: 'word-spell', label: '🧩 Spell the Word' },
     { id: 'color-trace', label: '🎨 Rainbow Trace' }
@@ -2705,6 +2906,8 @@ function renderKidsGamesView() {
   if (state.kidsGameMode === 'river-catch') {
     const wordObj = KIDS_RIVER_WORDS[state.riverWordIndex % KIDS_RIVER_WORDS.length];
     stageHtml = renderRiverRaftShell(wordObj, 0, 0, 0);
+  } else if (state.kidsGameMode === 'sentence-builder') {
+    stageHtml = renderSovSentenceBuilderView(state, session.sov, '5-10');
   } else if (state.kidsGameMode === 'picture-match') {
     const all = getAllKidsCards();
     const target = all[session.kidMatchIndex % all.length];
@@ -2715,7 +2918,7 @@ function renderKidsGamesView() {
     stageHtml = `
       <div class="quiz-stage">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <span class="unit-level">Round ${(session.kidMatchIndex % all.length) + 1} • ${KAHAVANU_ICON_HTML} ${state.kidsCoins} Kahavanu</span>
+          <span class="unit-level">Round ${(session.kidMatchIndex % all.length) + 1} • ${KAHAVANU_ICON_HTML} ${state.kidsCoins} Gold Coins</span>
           <button class="action-chip" data-kid-hear="${target.id}" type="button">🔊 Hear Word</button>
         </div>
 
@@ -2740,8 +2943,8 @@ function renderKidsGamesView() {
               }
               return `
                 <button class="${cls}" data-kid-match-pick="${opt.id}" ${session.kidMatchPicked ? 'disabled' : ''} type="button">
-                  <div class="svg-art-box" style="width:94px;height:94px">${KIDS_SVG_ART[opt.art]}</div>
-                  <strong style="font-size:15px">${escapeHtml(opt.meaning)}</strong>
+                  <div class="svg-art-box pic-match-art-frame">${KIDS_SVG_ART[opt.art]}</div>
+                  <strong class="pic-match-label">${escapeHtml(opt.meaning)}</strong>
                 </button>
               `;
             })
@@ -2926,7 +3129,7 @@ function renderDistrictPuzzleView(activeTier) {
         <div class="district-puzzle-meta">
           <span class="district-puzzle-badge">🧩 25-District Sri Lanka Jigsaw</span>
           <span class="district-puzzle-reward">
-            +10 ${KAHAVANU_ICON_HTML} Kahavanu per district • +50 ${KAHAVANU_ICON_HTML} completion bonus (${escapeHtml(sectionLabel)})
+            +10 ${KAHAVANU_ICON_HTML} Gold Coins per district • +50 ${KAHAVANU_ICON_HTML} completion bonus (${escapeHtml(sectionLabel)})
           </span>
         </div>
         <a
@@ -2942,7 +3145,7 @@ function renderDistrictPuzzleView(activeTier) {
       <iframe
         id="district-puzzle-iframe"
         class="district-puzzle-iframe"
-        src="Open%20game%20objects/district-puzzle/index.html?v=7"
+        src="Open%20game%20objects/district-puzzle/index.html?v=8"
         title="Discover Sri Lanka — 25-District Jigsaw Puzzle"
         loading="eager"
       ></iframe>
@@ -2987,7 +3190,7 @@ function initDistrictPuzzleBridge(activeTier) {
     const bonus = Number(detail.xpDelta) > 0 ? Number(detail.xpDelta) : 50;
     state.districtPuzzlePlaced = 25;
     awardXp(bonus, bonus, activeTier);
-    showToast(`🏆 All 25 Sri Lankan districts rebuilt! +${bonus} Kahavanu bonus!`);
+    showToast(`🏆 All 25 Sri Lankan districts rebuilt! +${bonus} Gold Coins bonus!`);
   };
 
   const onLoad = () => {
@@ -3039,11 +3242,13 @@ function renderExplorerGamesView() {
     activeTier === '17+'
       ? [
           { id: 'district-puzzle', label: '🧩 Sri Lanka District Jigsaw' },
+          { id: 'sentence-builder', label: '🧱 Sentence Builder (SOV)' },
           { id: 'island-expedition', label: '🗺️ Island Expedition Map' },
           { id: 'ceylon-train', label: '🚂 Ceylon Express Word Trail' }
         ]
       : [
           { id: 'island-expedition', label: '🗺️ Island Expedition Map' },
+          { id: 'sentence-builder', label: '🧱 Sentence Builder (SOV)' },
           { id: 'ceylon-train', label: '🚂 Ceylon Express Word Trail' },
           { id: 'district-puzzle', label: '🧩 Sri Lanka District Jigsaw' }
         ];
@@ -3064,7 +3269,9 @@ function renderExplorerGamesView() {
   };
 
   const stageHtml =
-    state.explorerGameMode === 'district-puzzle'
+    state.explorerGameMode === 'sentence-builder'
+      ? renderSovSentenceBuilderView(state, session.sov, activeTier)
+      : state.explorerGameMode === 'district-puzzle'
       ? renderDistrictPuzzleView(activeTier)
       : state.explorerGameMode === 'ceylon-train'
       ? renderCeylonTrainView(state, trainSessionObj)
@@ -3199,7 +3406,7 @@ function renderAbroadOlderHome(ageId) {
 
         <div class="shells-counter-row">
           <span class="shell-inline-icon">${KAHAVANU_ICON_HTML}</span>
-          <span>${explorerCoins} Kahavanu • ${attachedCount}/${videos.length} Videos Ready • ${state.explorerDiscoveredIds.length + state.trainSolvedIds.length} Quests Done</span>
+          <span>${explorerCoins} Gold Coins • ${attachedCount}/${videos.length} Videos Ready • ${state.explorerDiscoveredIds.length + state.trainSolvedIds.length} Quests Done</span>
         </div>
 
         <div class="rank-progress-wrap">
@@ -3210,7 +3417,7 @@ function renderAbroadOlderHome(ageId) {
                 : 'Max Explorer Rank Achieved! 👑'
             }</span>
             <span>${
-              nextExplorerRank ? `${nextExplorerRank.minShells - explorerCoins} more Kahavanu` : `${explorerCoins} Kahavanu`
+              nextExplorerRank ? `${nextExplorerRank.minShells - explorerCoins} more Gold Coins` : `${explorerCoins} Gold Coins`
             }</span>
           </div>
           <div class="rank-progress-bar">
@@ -3227,7 +3434,7 @@ function renderAbroadOlderHome(ageId) {
               return `
                 <div
                   class="rank-mini-badge explorer-mini-badge ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''}"
-                  title="Rank ${r.level}: ${escapeHtml(r.title)} (${unlocked ? 'Earned!' : `Earn ${r.minShells} Kahavanu to unlock`})"
+                  title="Rank ${r.level}: ${escapeHtml(r.title)} (${unlocked ? 'Earned!' : `Earn ${r.minShells} Gold Coins to unlock`})"
                 >
                   <img src="${getExplorerRankIconUrl(r)}" alt="${escapeHtml(r.title)}" loading="lazy" />
                 </div>
@@ -4064,7 +4271,7 @@ function updateTopbarStats() {
         : state.shells;
     if (xpEl) xpEl.textContent = String(shownCoins);
     if (statsPill) {
-      statsPill.innerHTML = `<span class="xp-badge"><span class="shell-pill-icon">${KAHAVANU_ICON_HTML}</span> <span id="xp-count">${shownCoins}</span> Kahavanu</span>`;
+      statsPill.innerHTML = `<span class="xp-badge"><span class="shell-pill-icon">${KAHAVANU_ICON_HTML}</span> <span id="xp-count">${shownCoins}</span> Gold Coins</span>`;
     }
   } else if (statsPill) {
     statsPill.innerHTML = `<span class="xp-badge"><span id="xp-count">${state.xp}</span> XP</span><span class="divider">•</span><span class="mastered-badge"><span id="mastered-count">${state.masteredIds.length}</span> mastered</span>`;
@@ -4171,12 +4378,12 @@ function renderStatsModalContent() {
 
   return `
     <div class="kahavanu-lore-box">
-      <img src="UI%20objects/kahavanu-coin.png" alt="Ancient Sri Lankan Kahavanu gold coin" class="kahavanu-lore-coin" />
+      <img src="UI%20objects/kahavanu-coin.png" alt="Traditional Sri Lankan Ran Kahavanu gold coin" class="kahavanu-lore-coin" />
       <div>
-        <div class="kahavanu-lore-kicker">Ancient Sri Lankan Gold Coin</div>
-        <h3>What is a Kahavanu (<span class="sinhala-text">කහවණු</span>)?</h3>
+        <div class="kahavanu-lore-kicker">Traditional Sri Lankan Gold Coin</div>
+        <h3>About the Gold Coin — “Ran Kahavanu” (<span class="sinhala-text">රන් කහවණු</span>)</h3>
         <p>
-          The <strong>Kahavanu</strong> was a historic gold coin minted by Sri Lankan kings during the ancient Anuradhapura and Polonnaruwa kingdoms over 1,000 years ago. Stamped with a royal figure holding a lotus flower and symbols of prosperity, you earn Kahavanu inside each learning section to unlock its badges!
+          The gold coin here represents a traditional Sri Lankan <strong>“Ran Kahavanu”</strong> (<span class="sinhala-text">රන් කහවණු</span>) from about a thousand years ago, minted by Sri Lankan kings during the ancient Anuradhapura and Polonnaruwa kingdoms. Stamped with a royal figure holding a lotus flower and symbols of prosperity, you earn Gold Coins inside each learning section to unlock its badges!
         </p>
       </div>
     </div>
@@ -4185,8 +4392,8 @@ function renderStatsModalContent() {
       <div class="stats-balance-left">
         <img src="UI%20objects/kahavanu-coin.png" alt="" class="stats-balance-coin" />
         <div>
-          <div class="stats-balance-label">Total Treasury Balance</div>
-          <div class="stats-balance-num">${state.shells} Kahavanu</div>
+          <div class="stats-balance-label">Total Gold Coins</div>
+          <div class="stats-balance-num">${state.shells} Gold Coins</div>
         </div>
       </div>
       <div class="stats-balance-next">
@@ -4205,7 +4412,7 @@ function renderStatsModalContent() {
           <div>
             <small>Ages 5–10 • Rank ${kidRank.level}/${kidsRanksList.length}</small>
             <strong>${escapeHtml(kidRank.title)}</strong>
-            <div class="stats-rank-coins">${state.kidsCoins} Kahavanu earned</div>
+            <div class="stats-rank-coins">${state.kidsCoins} Gold Coins earned</div>
           </div>
         </div>
         <div class="stats-mini-bar"><div style="width:${kidPct}%"></div></div>
@@ -4217,7 +4424,7 @@ function renderStatsModalContent() {
           <div>
             <small>Ages 11–16 • Rank ${expRank.level}/${explorerRanksList.length}</small>
             <strong>${escapeHtml(expRank.title)}</strong>
-            <div class="stats-rank-coins">${state.explorerCoins} Kahavanu earned</div>
+            <div class="stats-rank-coins">${state.explorerCoins} Gold Coins earned</div>
           </div>
         </div>
         <div class="stats-mini-bar"><div style="width:${expPct}%"></div></div>
@@ -4258,7 +4465,7 @@ function renderStatsModalContent() {
     </div>
 
     <p class="modal-tip" style="margin-top:14px">
-      <strong>How to earn more Kahavanu:</strong> Trace letters in the Sand Tray (+10), write words on Ruled Paper (+15), catch words on the River Raft (+15), rebuild Sri Lanka’s 25 districts in the District Jigsaw (+10/district, +50 bonus), or explore Expedition Games (+20)!
+      <strong>How to earn more Gold Coins:</strong> Trace letters in the Sand Tray (+10), write words on Ruled Paper (+15), build Sinhala SOV sentences (+15), catch words on the River Raft (+15), rebuild Sri Lanka’s 25 districts in the District Jigsaw (+10/district, +50 bonus), or explore Expedition Games (+20)!
     </p>
   `;
 }
@@ -4269,6 +4476,193 @@ function openStatsModal() {
   if (!modal || !body) return;
   body.innerHTML = renderStatsModalContent();
   modal.classList.remove('hidden');
+}
+
+const VOICE_TEST_SAMPLES = [
+  { si: 'ආයුබෝවන්', label: 'ආයුබෝවන් (Hello / Welcome)' },
+  { si: 'බොහොම ස්තූතියි', label: 'බොහොම ස්තූතියි (Thank you very much)' },
+  { si: 'මම අඹ කනවා', label: 'මම අඹ කනවා (I eat mango)' },
+  { si: 'මට සිංහල ටිකක් පුළුවන්', label: 'මට සිංහල ටිකක් පුළුවන් (I speak a little Sinhala)' }
+];
+
+function renderVoiceSettingsModalContent() {
+  const info = getAudioEngineInfo();
+  const gem = getGeminiTtsSettings();
+  const isNeural = info.packEngine === 'neural';
+  const voiceFriendly =
+    info.packVoice === 'si-LK-ThiliniNeural'
+      ? 'Thilini (Sri Lankan Female Neural)'
+      : info.packVoice === 'si-LK-SameeraNeural'
+      ? 'Sameera (Sri Lankan Male Neural)'
+      : info.packVoice;
+  const activeEngineLabel = info.geminiActive
+    ? `Google Gemini Live TTS (${gem.model} • ${gem.voice})`
+    : info.manifestLoaded && isNeural
+    ? `Neural AI Sinhala Pack — ${voiceFriendly} (${info.clipCount} clips)`
+    : info.manifestLoaded && info.packEngine === 'gemini'
+    ? `Ultra-Realistic Google Gemini Audio Pack (${info.clipCount} clips • ${info.packVoice})`
+    : info.manifestLoaded && info.packEngine === 'mixed'
+    ? `Neural/Gemini (${info.neuralClipCount + info.geminiClipCount}) + Standard (${info.clipCount - info.neuralClipCount - info.geminiClipCount}) Pack`
+    : info.manifestLoaded
+    ? `Google Sinhala Audio Pack (${info.clipCount} native Sinhala clips)`
+    : 'Browser Web Speech Fallback';
+
+  return `
+    <div class="voice-status-banner ${info.geminiActive || isNeural ? 'is-gemini' : ''}">
+      <div>
+        <div class="voice-status-kicker">Active Pronunciation Engine</div>
+        <strong>${escapeHtml(activeEngineLabel)}</strong>
+        <p>
+          ${
+            info.geminiActive
+              ? 'Speaking live with Google Gemini TTS across the entire app, with the bundled Neural Sinhala pack as instant fallback.'
+              : isNeural
+              ? 'Every letter, word, phrase, and sentence plays studio-quality Sri Lankan Neural AI Sinhala speech (Thilini) — 100% free with zero API key needed on all phones &amp; browsers!'
+              : 'Every word, letter, phrase, and sentence plays authentic native Sinhala speech directly — works on all phones &amp; browsers with zero setup!'
+          }
+        </p>
+      </div>
+    </div>
+
+    <div class="voice-compare-card">
+      <div class="voice-compare-head">
+        <strong>🎧 Voice Preview &amp; Speed Test</strong>
+        <span>Listen to the bundled Neural Sinhala voice (or compare with optional Gemini Live TTS)</span>
+      </div>
+      <label class="voice-field" style="margin-bottom:10px">
+        <span>Sample Sinhala Phrase</span>
+        <select id="voice-test-phrase">
+          ${VOICE_TEST_SAMPLES.map(
+            (s) => `<option value="${escapeHtml(s.si)}">${escapeHtml(s.label)}</option>`
+          ).join('')}
+        </select>
+      </label>
+      <div class="voice-compare-btns">
+        <button class="btn btn-warm btn-compact" id="btn-voice-test-gemini" type="button">
+          ✨ Test Gemini Live
+        </button>
+        <button class="btn btn-primary btn-compact" id="btn-voice-make-default" type="button">
+          ✅ Set Gemini as Default
+        </button>
+        <button class="btn btn-outline btn-compact" id="btn-voice-test-pack" type="button">
+          🔊 Bundled Pack
+        </button>
+        <button class="ghost-btn-sm" id="btn-voice-test-slow" type="button">
+          🐢 Slow
+        </button>
+      </div>
+      <div id="voice-test-status" class="voice-test-status hidden" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="voice-form-card">
+      <div class="voice-form-head">
+        <h3>✨ Ultra-Realistic Google Gemini TTS (Free Tier)</h3>
+        <p>
+          1. Get a free API key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>
+          (or try voices first in the free <a href="https://aistudio.google.com/generate-speech" target="_blank" rel="noopener">Google AI Studio Speech Playground</a>).<br />
+          2. Paste your key below and click <strong>✨ Ultra-Realistic Gemini TTS</strong> above to hear it live! Your key stays strictly in your browser’s <code>localStorage</code>.
+        </p>
+      </div>
+
+      <label class="voice-toggle-row">
+        <input type="checkbox" id="voice-gemini-enabled" ${gem.enabled ? 'checked' : ''} />
+        <span>Use Ultra-Realistic Google Gemini TTS for all pronunciations in this browser</span>
+      </label>
+
+      <div class="voice-form-grid">
+        <label class="voice-field">
+          <span>Google AI Studio API Key (<code>AQ.…</code> or <code>AIza…</code>)</span>
+          <div class="voice-key-input-wrap">
+            <input
+              type="password"
+              id="voice-gemini-key"
+              value="${escapeHtml(gem.apiKey)}"
+              placeholder="AQ.Ab8RN6... or AIzaSy..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button
+              class="ghost-btn-sm voice-key-eye"
+              id="btn-voice-toggle-key-vis"
+              type="button"
+              title="Show or hide API key"
+            >
+              👁 Show
+            </button>
+          </div>
+        </label>
+
+        <label class="voice-field">
+          <span>Gemini TTS Model</span>
+          <select id="voice-gemini-model">
+            ${GEMINI_TTS_MODELS.map(
+              (m) => `<option value="${escapeHtml(m.id)}" ${gem.model === m.id ? 'selected' : ''}>${escapeHtml(m.label)}</option>`
+            ).join('')}
+          </select>
+        </label>
+
+        <label class="voice-field">
+          <span>Voice Style</span>
+          <select id="voice-gemini-voice">
+            ${GEMINI_TTS_VOICES.map(
+              (v) => `<option value="${escapeHtml(v.id)}" ${gem.voice === v.id ? 'selected' : ''}>${escapeHtml(v.label)}</option>`
+            ).join('')}
+          </select>
+        </label>
+      </div>
+
+      <div class="voice-form-actions">
+        <button class="btn btn-primary btn-compact" id="btn-voice-save" type="button">💾 Save &amp; Activate</button>
+        ${
+          gem.apiKey
+            ? `<button class="ghost-btn-sm" id="btn-voice-clear-key" type="button">Clear Saved Key</button>`
+            : ''
+        }
+      </div>
+    </div>
+
+    <div class="voice-cli-box">
+      <strong>💡 Upgrade All ${info.clipCount || 469} Static Clips for GitHub Pages Visitors:</strong>
+      Run once locally (your key is never committed to GitHub):<br />
+      <code>$env:GEMINI_API_KEY="AQ...."; python scripts/generate_sinhala_audio.py --engine gemini --voice Aoede</code>
+    </div>
+  `;
+}
+
+async function openVoiceSettingsModal() {
+  await loadAudioManifest();
+  const modal = document.getElementById('voice-modal');
+  const body = document.getElementById('voice-modal-body');
+  if (!modal || !body) return;
+  body.innerHTML = renderVoiceSettingsModalContent();
+  modal.classList.remove('hidden');
+}
+
+function attachSovDnD() {
+  return initSovSentenceBuilderDnD({
+    onDropBankToSlot: (bankIdx, targetSlot) => {
+      if (session.sov.checked === true) return;
+      // Remove bankIdx if already in another slot, then place into targetSlot
+      session.sov.slots = session.sov.slots.map((v) => (v === bankIdx ? null : v));
+      session.sov.slots[targetSlot] = bankIdx;
+      session.sov.checked = null;
+      session.sov.feedbackType = null;
+      session.sov.justEarned = false;
+      const tok = session.sov.bank[bankIdx];
+      if (tok) handleListenText({ sinhala: tok.si, phonetic: tok.ph });
+      render();
+    },
+    onSwapSlots: (fromSlot, toSlot) => {
+      if (session.sov.checked === true) return;
+      const tmp = session.sov.slots[fromSlot];
+      session.sov.slots[fromSlot] = session.sov.slots[toSlot];
+      session.sov.slots[toSlot] = tmp;
+      session.sov.checked = null;
+      session.sov.feedbackType = null;
+      session.sov.justEarned = false;
+      render();
+    }
+  });
 }
 
 function render() {
@@ -4309,16 +4703,20 @@ function render() {
             rankIconUrl: getRankIconUrl(curRank),
             onWordSolved: (w) => {
               awardXp(15, 15, '5-10');
-              showToast(`🪙 +15 Kahavanu for catching ${w.word}!`);
+              showToast(`🪙 +15 Gold Coins for catching ${w.word}!`);
             },
             onSpeakWord: (w) => handleListenText({ sinhala: w.word, phonetic: w.phonetic })
           });
+        } else if (state.kidsGameMode === 'sentence-builder') {
+          sandTrayCleanup = attachSovDnD();
         } else if (state.kidsGameMode === 'color-trace') {
           initDrawingCanvas(state.traceColor);
         }
       } else {
         main.innerHTML = renderExplorerGamesView();
-        if (state.explorerGameMode === 'district-puzzle') {
+        if (state.explorerGameMode === 'sentence-builder') {
+          sandTrayCleanup = attachSovDnD();
+        } else if (state.explorerGameMode === 'district-puzzle') {
           sandTrayCleanup = initDistrictPuzzleBridge(state.ageGroup === '17+' ? '17+' : '11-16');
         } else if (state.explorerGameMode === 'ceylon-train') {
           const curStop = CEYLON_TRAIN_STOPS[state.trainStopIndex % CEYLON_TRAIN_STOPS.length];
@@ -4395,6 +4793,8 @@ function bindGlobalEvents() {
     const ageBtn = e.target.closest('[data-pick-age]');
     if (ageBtn) {
       state.ageGroup = ageBtn.dataset.pickAge;
+      session.sov.roleHints = null;
+      session.sov.bankForId = null;
       if (state.ageGroup === '17+') {
         state.explorerGameMode = 'district-puzzle';
       }
@@ -4462,14 +4862,29 @@ function bindGlobalEvents() {
       return;
     }
 
+    if (e.target.closest('[data-paper-spin]')) {
+      spinPaperWordReel();
+      return;
+    }
+
     const paperWordBtn = e.target.closest('[data-paper-word]');
     if (paperWordBtn) {
+      if (paperReelRaf) {
+        cancelAnimationFrame(paperReelRaf);
+        paperReelRaf = null;
+        paperReelSpinning = false;
+      }
       state.paperWordIndex = Number(paperWordBtn.dataset.paperWord);
       render();
       return;
     }
 
     if (e.target.closest('[data-paper-next]')) {
+      if (paperReelRaf) {
+        cancelAnimationFrame(paperReelRaf);
+        paperReelRaf = null;
+        paperReelSpinning = false;
+      }
       state.paperWordIndex = (state.paperWordIndex + 1) % RULED_PAPER_WORDS.length;
       render();
       return;
@@ -4529,7 +4944,7 @@ function bindGlobalEvents() {
       if (!state.kidsCollectedIds.includes(id)) {
         state.kidsCollectedIds.push(id);
         awardXp(5, 5, '5-10');
-        showToast('🪙 Kahavanu collected! +5 Kahavanu');
+        showToast('🪙 Gold Coins collected! +5 Gold Coins');
         render();
       }
       return;
@@ -4538,12 +4953,151 @@ function bindGlobalEvents() {
     // Games age-tier switcher (inside Games view)
     const gamesAgeBtn = e.target.closest('[data-games-age]');
     if (gamesAgeBtn) {
+      const wasInSov =
+        (state.ageGroup === '5-10' && state.kidsGameMode === 'sentence-builder') ||
+        (state.ageGroup !== '5-10' && state.explorerGameMode === 'sentence-builder');
       state.ageGroup = gamesAgeBtn.dataset.gamesAge;
       state.track = 'diaspora';
-      if (state.ageGroup === '17+') {
+      session.sov.roleHints = null;
+      session.sov.bankForId = null;
+      if (wasInSov) {
+        if (state.ageGroup === '5-10') state.kidsGameMode = 'sentence-builder';
+        else state.explorerGameMode = 'sentence-builder';
+      } else if (state.ageGroup === '17+') {
         state.explorerGameMode = 'district-puzzle';
       }
       saveState();
+      render();
+      return;
+    }
+
+    // All-Ages Interactive SOV Sentence Builder controls
+    if (e.target.closest('[data-sov-toggle-guide]')) {
+      session.sov.showGuide = session.sov.showGuide === false;
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-sov-flip-demo]')) {
+      session.sov.demoMode = session.sov.demoMode === 'sov' ? 'svo' : 'sov';
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-sov-toggle-hints]')) {
+      const tier = SOV_BUILDER_DECKS[state.ageGroup] ? state.ageGroup : '5-10';
+      const cur = typeof session.sov.roleHints === 'boolean' ? session.sov.roleHints : tier === '5-10';
+      session.sov.roleHints = !cur;
+      render();
+      return;
+    }
+
+    const sovJump = e.target.closest('[data-sov-jump]');
+    if (sovJump) {
+      const tier = SOV_BUILDER_DECKS[state.ageGroup] ? state.ageGroup : '5-10';
+      session.sov.indexByTier[tier] = Number(sovJump.dataset.sovJump);
+      session.sov.bankForId = null;
+      session.sov.justEarned = false;
+      render();
+      return;
+    }
+
+    const sovPickBank = e.target.closest('[data-sov-pick-bank]');
+    if (sovPickBank && session.sov.checked !== true) {
+      const bIdx = Number(sovPickBank.dataset.sovPickBank);
+      const emptyIdx = session.sov.slots.indexOf(null);
+      if (emptyIdx !== -1 && !session.sov.slots.includes(bIdx)) {
+        session.sov.slots[emptyIdx] = bIdx;
+        session.sov.checked = null;
+        session.sov.feedbackType = null;
+        session.sov.justEarned = false;
+        const tok = session.sov.bank[bIdx];
+        if (tok) handleListenText({ sinhala: tok.si, phonetic: tok.ph });
+        render();
+      }
+      return;
+    }
+
+    const sovRemSlot = e.target.closest('[data-sov-remove-slot]');
+    if (sovRemSlot && session.sov.checked !== true) {
+      const sIdx = Number(sovRemSlot.dataset.sovRemoveSlot);
+      session.sov.slots[sIdx] = null;
+      session.sov.checked = null;
+      session.sov.feedbackType = null;
+      session.sov.justEarned = false;
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-sov-clear]')) {
+      session.sov.slots = [null, null, null];
+      session.sov.checked = null;
+      session.sov.feedbackType = null;
+      session.sov.justEarned = false;
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-sov-swap-ov]')) {
+      if (session.sov.checked !== true) {
+        const tmp = session.sov.slots[1];
+        session.sov.slots[1] = session.sov.slots[2];
+        session.sov.slots[2] = tmp;
+        session.sov.checked = null;
+        session.sov.feedbackType = null;
+        session.sov.justEarned = false;
+        render();
+      }
+      return;
+    }
+
+    if (e.target.closest('[data-sov-check]')) {
+      const tier = SOV_BUILDER_DECKS[state.ageGroup] ? state.ageGroup : '5-10';
+      const deck = SOV_BUILDER_DECKS[tier];
+      const idx = (session.sov.indexByTier[tier] || 0) % deck.length;
+      const item = deck[idx];
+      const placed = session.sov.slots.map((bIdx) => (bIdx !== null ? session.sov.bank[bIdx] : null));
+      if (placed.some((t) => !t)) return;
+
+      const [t0, t1, t2] = placed;
+      const [expS, expO, expV] = item.tokens;
+      const isExact = t0.si === expS.si && t1.si === expO.si && t2.si === expV.si;
+      const isSvoOrder = t0.si === expS.si && t1.si === expV.si && t2.si === expO.si;
+
+      if (isExact) {
+        session.sov.checked = true;
+        session.sov.feedbackType = 'ok';
+        if (!Array.isArray(state.sovSolvedIds)) state.sovSolvedIds = [];
+        if (!state.sovSolvedIds.includes(item.id)) {
+          state.sovSolvedIds.push(item.id);
+          session.sov.justEarned = true;
+          awardXp(15, 15, tier);
+          showToast(`🧱 Niyamai! +15 Gold Coins!`);
+        } else {
+          session.sov.justEarned = false;
+          showToast(`🧱 Spot-on SOV! ${item.sinhalaFull}`);
+        }
+        playDiscoveryChime();
+        handleListenText({ sinhala: item.sinhalaFull, phonetic: item.phoneticFull });
+      } else if (isSvoOrder) {
+        session.sov.checked = false;
+        session.sov.feedbackType = 'svo-order';
+        session.sov.justEarned = false;
+      } else {
+        session.sov.checked = false;
+        session.sov.feedbackType = 'wrong';
+        session.sov.justEarned = false;
+      }
+      render();
+      return;
+    }
+
+    if (e.target.closest('[data-sov-next]')) {
+      const tier = SOV_BUILDER_DECKS[state.ageGroup] ? state.ageGroup : '5-10';
+      const deck = SOV_BUILDER_DECKS[tier];
+      session.sov.indexByTier[tier] = ((session.sov.indexByTier[tier] || 0) + 1) % deck.length;
+      session.sov.bankForId = null;
+      session.sov.justEarned = false;
       render();
       return;
     }
@@ -4612,7 +5166,7 @@ function bindGlobalEvents() {
         if (!state.explorerDiscoveredIds.includes(disc.id)) {
           state.explorerDiscoveredIds.push(disc.id);
           awardXp(20, 20, '11-16');
-          showToast(`🧭 Discovered ${disc.word}! +20 Kahavanu`);
+          showToast(`🧭 Discovered ${disc.word}! +20 Gold Coins`);
         } else {
           showToast(`🧭 Spot-on! ${disc.word} (${disc.english})`);
         }
@@ -4683,7 +5237,7 @@ function bindGlobalEvents() {
         if (!state.trainSolvedIds.includes(stop.id)) {
           state.trainSolvedIds.push(stop.id);
           awardXp(20, 20, '11-16');
-          showToast(`🚂 All Aboard! +20 Kahavanu at ${stop.station}!`);
+          showToast(`🚂 All Aboard! +20 Gold Coins at ${stop.station}!`);
         } else {
           showToast(`🚂 Spot-on! ${stop.word} (${stop.english})`);
         }
@@ -4718,7 +5272,7 @@ function bindGlobalEvents() {
       session.kidMatchPicked = kidMatchPick.dataset.kidMatchPick;
       if (session.kidMatchPicked === target.id) {
         awardXp(10, 10, '5-10');
-        showToast('🪙 Niyamai! +10 Kahavanu');
+        showToast('🪙 Niyamai! +10 Gold Coins');
       }
       render();
       return;
@@ -4758,7 +5312,7 @@ function bindGlobalEvents() {
       session.kidSpellChecked = attempt === puzzle.word;
       if (session.kidSpellChecked) {
         awardXp(15, 15, '5-10');
-        showToast('🪙 Word spelled! +15 Kahavanu');
+        showToast('🪙 Word spelled! +15 Gold Coins');
       }
       render();
       return;
@@ -4787,7 +5341,7 @@ function bindGlobalEvents() {
 
     if (e.target.closest('[data-trace-reward]')) {
       awardXp(5, 5, '5-10');
-      showToast('🎨 Great tracing! +5 Kahavanu');
+      showToast('🎨 Great tracing! +5 Gold Coins');
       render();
       return;
     }
@@ -5082,8 +5636,121 @@ function bindGlobalEvents() {
       }
     });
   }
+  const voiceModal = document.getElementById('voice-modal');
+  const openVoiceBtn = document.getElementById('btn-voice-settings');
+  const closeVoiceBtn = document.getElementById('close-voice-modal');
+  if (openVoiceBtn && voiceModal) {
+    openVoiceBtn.addEventListener('click', () => openVoiceSettingsModal());
+  }
+  if (closeVoiceBtn && voiceModal) {
+    closeVoiceBtn.addEventListener('click', () => voiceModal.classList.add('hidden'));
+  }
+  if (voiceModal) {
+    const setVoiceTestStatus = (kind, text) => {
+      const el = document.getElementById('voice-test-status');
+      if (!el) return;
+      el.className = `voice-test-status ${kind}`;
+      el.textContent = text;
+    };
+
+    const readVoiceForm = () => ({
+      enabled: Boolean(document.getElementById('voice-gemini-enabled')?.checked),
+      apiKey: String(document.getElementById('voice-gemini-key')?.value || '').trim(),
+      model: String(document.getElementById('voice-gemini-model')?.value || 'gemini-3.8-flash-tts'),
+      voice: String(document.getElementById('voice-gemini-voice')?.value || 'Aoede')
+    });
+
+    voiceModal.addEventListener('click', async (e) => {
+      if (e.target === voiceModal) {
+        voiceModal.classList.add('hidden');
+      } else if (e.target.closest('#btn-voice-toggle-key-vis')) {
+        const input = document.getElementById('voice-gemini-key');
+        const btn = document.getElementById('btn-voice-toggle-key-vis');
+        if (input && btn) {
+          const showing = input.type === 'text';
+          input.type = showing ? 'password' : 'text';
+          btn.textContent = showing ? '👁 Show' : '🙈 Hide';
+        }
+      } else if (e.target.closest('#btn-voice-test-pack')) {
+        const phrase = document.getElementById('voice-test-phrase')?.value || 'ආයුබෝවන්';
+        setVoiceTestStatus('info', `🔊 Playing Neural Sinhala (Thilini): “${phrase}”…`);
+        try {
+          const res = await testPlayPackClip(phrase, false);
+          const label = res.engine === 'neural' ? 'Neural AI Sinhala (Thilini)' : 'Bundled Sinhala Pack';
+          setVoiceTestStatus('ok', `✓ Played ${label} for “${phrase}”.`);
+        } catch (err) {
+          setVoiceTestStatus('err', `Could not play clip: ${err.message}`);
+        }
+      } else if (e.target.closest('#btn-voice-test-gemini')) {
+        const phrase = document.getElementById('voice-test-phrase')?.value || 'ආයුබෝවන්';
+        const form = readVoiceForm();
+        if (!form.apiKey) {
+          setVoiceTestStatus('err', 'Paste a free Google AI Studio API key below first (get one free at aistudio.google.com/apikey).');
+          document.getElementById('voice-gemini-key')?.focus();
+          return;
+        }
+        setVoiceTestStatus('info', `⏳ Synthesizing “${phrase}” with ${form.model} (${form.voice})…`);
+        try {
+          const res = await testPlayGeminiTts(phrase, form, false);
+          if (!res?.cancelled) {
+            setVoiceTestStatus(
+              'ok',
+              `✨ Played Ultra-Realistic Gemini TTS (${res.usedModel} • ${form.voice}${res.cached ? ' • cached' : ''})!`
+            );
+          }
+        } catch (err) {
+          setVoiceTestStatus('err', `Gemini TTS error: ${err.message}`);
+        }
+      } else if (e.target.closest('#btn-voice-test-slow')) {
+        const phrase = document.getElementById('voice-test-phrase')?.value || 'ආයුබෝවන්';
+        const form = readVoiceForm();
+        if (form.enabled && form.apiKey) {
+          setVoiceTestStatus('info', `🐢 Playing slow Gemini TTS for “${phrase}”…`);
+          try {
+            const res = await testPlayGeminiTts(phrase, form, true);
+            if (!res?.cancelled) setVoiceTestStatus('ok', `✓ Played slow Gemini TTS (${res.usedModel}).`);
+          } catch (err) {
+            setVoiceTestStatus('err', `Gemini TTS error: ${err.message}`);
+          }
+        } else {
+          setVoiceTestStatus('info', `🐢 Playing slow Standard Google (gTTS) for “${phrase}”…`);
+          try {
+            await testPlayPackClip(phrase, true);
+            setVoiceTestStatus('ok', `✓ Played slow Standard Google (gTTS).`);
+          } catch (err) {
+            setVoiceTestStatus('err', `Could not play slow clip: ${err.message}`);
+          }
+        }
+      } else if (e.target.closest('#btn-voice-make-default')) {
+        const form = readVoiceForm();
+        if (!form.apiKey) {
+          setVoiceTestStatus('err', 'Paste your working Google AI Studio API key below first.');
+          document.getElementById('voice-gemini-key')?.focus();
+          return;
+        }
+        saveGeminiTtsSettings({ ...form, enabled: true });
+        showToast(`✨ Gemini TTS (${form.model} • ${form.voice}) is now your default voice!`);
+        openVoiceSettingsModal();
+      } else if (e.target.closest('#btn-voice-save')) {
+        const form = readVoiceForm();
+        const active = form.enabled && Boolean(form.apiKey);
+        saveGeminiTtsSettings({ ...form, enabled: active });
+        showToast(
+          active
+            ? `✨ Ultra-Realistic Google Gemini TTS active (${form.voice})`
+            : '🎙️ Using bundled Google Sinhala Audio Pack'
+        );
+        openVoiceSettingsModal();
+      } else if (e.target.closest('#btn-voice-clear-key')) {
+        saveGeminiTtsSettings({ enabled: false, apiKey: '' });
+        showToast('Cleared Gemini API key — using bundled Google Sinhala pack');
+        openVoiceSettingsModal();
+      }
+    });
+  }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (voiceModal) voiceModal.classList.add('hidden');
       if (badgeModal) badgeModal.classList.add('hidden');
       if (statsModal) statsModal.classList.add('hidden');
       if (modal) modal.classList.add('hidden');

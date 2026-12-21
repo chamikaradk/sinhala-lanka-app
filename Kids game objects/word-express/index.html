@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#183e34">
+<title>අකුරු කෝච්චිය | Sinhala Word Express</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="we-app" id="we-app">
+<header class="we-header">
+  <div class="brand"><div class="brand-mark" aria-hidden="true"><span>අ</span></div><div><div class="studio">AYUBOWAN SINHALA STUDIO</div><h1><span lang="si">අකුරු කෝච්චිය</span><small>Word Express</small></h1></div></div>
+  <div class="header-actions">
+    <div class="ticket-counter" aria-label="Your golden tickets"><i class="ticket-icon">✦</i><div><b id="tickets">0</b><small>tickets</small></div></div>
+    <button class="icon-button" id="sound-btn" aria-label="Mute sounds" title="Toggle sound"><span class="sound-icon">♫</span></button>
+    <button class="header-button" id="shed-btn"><span class="shed-icon">⚙</span> Engine shed</button>
+  </div>
+</header>
+<main>
+  <section class="game-grid">
+    <aside class="mission-panel">
+      <div class="panel-top"><span class="little-label">YOUR JOURNEY</span><span class="route-count" id="route-count">1 / 6</span></div>
+      <div class="station-board"><div class="station-pin" aria-hidden="true">✦</div><div><span id="station-si" lang="si">කොළඹ</span><h2 id="station-name">Colombo</h2></div></div>
+      <div class="theme-row"><span id="station-theme">Everyday things</span><span id="delivery-num">1 / 5</span></div>
+      <div class="cargo-progress" id="cargo-progress" aria-label="Station deliveries"></div>
+      <div class="panel-divider"></div>
+      <div class="mode-heading"><label for="mode-select">Choose your challenge</label><span class="age-tag" id="age-tag">5–7</span></div>
+      <select id="mode-select" aria-label="Game mode"></select>
+      <p class="mode-description" id="mode-desc"></p>
+      <div class="mission-tip"><div class="tip-mark">?</div><p id="mission-tip">Tap or drag the correct carriages onto the train.</p></div>
+      <button class="quiet-button" id="how-btn">How to play <span>↗</span></button>
+    </aside>
+    <div class="main-game">
+      <section class="scene" id="scene" aria-label="Animated clay railway">
+        <div class="scene-bg" id="scene-bg"></div><div class="scene-bg scene-bg-next" id="scene-bg-next" aria-hidden="true" hidden></div><div class="scene-light"></div>
+        <div class="scene-head"><span class="scene-station" id="scene-station"><span class="signal-dot"></span> Colombo station</span><div class="scene-head-actions"><button id="replay-audio" class="audio-button" aria-label="Hear the Sinhala word"><span>♫</span> Hear word</button></div></div>
+        <div class="clue-card" id="clue-card">
+          <div class="clue-art" id="clue-art" role="img"></div>
+          <div class="clue-text"><span id="clue-kicker" class="little-label">TODAY'S CARGO</span><h2 id="clue-title">House</h2><p id="clue-subtitle">Build the Sinhala word!</p><span id="clue-si" class="clue-si" lang="si" hidden></span></div>
+        </div>
+        <div class="scene-status" id="scene-status" role="status" aria-live="polite"></div>
+        <div class="rail-bed" aria-hidden="true"><i></i><i></i></div>
+        <div class="train-track"><div class="train" id="train">
+          <div class="engine" id="engine"><div class="steam" aria-hidden="true"><i></i><i></i><i></i></div><img src="assets/locomotive.webp" alt="Clay steam locomotive" draggable="false"><div class="engine-wheel-layer" aria-hidden="true"><span class="engine-wheel engine-wheel-front"></span><span class="engine-wheel engine-wheel-drive-front"></span><span class="engine-wheel engine-wheel-drive-rear"></span><span class="engine-wheel engine-wheel-tender-front"></span><span class="engine-wheel engine-wheel-tender-rear"></span><span class="engine-linkage"></span></div></div>
+          <div class="carriages" id="carriages"></div>
+        </div></div>
+        <div id="journey-badge" class="journey-badge" hidden><span>✦</span><div><b id="reward-title">All aboard!</b><small id="reward-caption">+10 tickets</small></div></div>
+        <div id="station-celebration" class="station-celebration" hidden>
+          <section class="celebration-card" role="dialog" aria-labelledby="celebration-title" aria-describedby="celebration-description">
+            <div class="celebration-medal" aria-hidden="true"><i>✦</i></div>
+            <h2 id="celebration-title">Congratulations!</h2>
+            <p id="celebration-description"></p>
+            <div class="celebration-cargo-list" id="celebration-cargo-list" aria-label="Collected cargo"></div>
+            <div class="celebration-rewards"><span>✓ 5 of 5 delivered</span><span>✦ +25 station bonus</span></div>
+            <button class="primary celebration-continue" id="celebration-continue">Depart now <span>→</span></button>
+          </section>
+        </div>
+      </section>
+      <section class="loading-dock">
+        <div class="dock-header"><div><h2 id="dock-heading">Connect the carriages</h2><p id="dock-instructions">Tap or drag a letter to the empty car.</p></div><button class="hint-button" id="hint-btn"><span>✧</span> Hint</button></div>
+        <div class="choices" id="choices" aria-label="Available carriage choices"></div>
+        <div class="dock-bottom"><p id="feedback" role="status" aria-live="polite">The train is waiting for its cargo!</p><button class="primary" id="next-btn" hidden>Next delivery <span>→</span></button></div>
+      </section>
+    </div>
+  </section>
+  <section class="route-bar" aria-labelledby="route-title">
+    <div class="route-header">
+      <div class="route-label"><h2 id="route-title">Island Railway</h2><span>Six stations across Sri Lanka</span></div>
+      <div class="route-progress" id="route-progress"><strong id="route-open-count">1 / 6 unlocked</strong><div class="route-progress-track" aria-hidden="true"><i id="route-progress-fill"></i></div></div>
+    </div>
+    <div class="stations" id="stations" aria-label="Sri Lanka railway route"></div>
+  </section>
+  <footer><span>Learn Sinhala, one station at a time.</span><span class="footer-brand">Made for little explorers <span>✦</span> Ayubowan Sinhala Studio</span></footer>
+</main>
+<dialog id="modal"><div class="dialog-inner"><button class="close-modal" aria-label="Close dialog">×</button><div id="modal-content"></div></div></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

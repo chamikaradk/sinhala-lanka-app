@@ -1,0 +1,558 @@
+@font-face{font-family:Sinhala;src:url(assets/sinhala.ttf) format("truetype");font-display:swap}
+:root{--deep:#193c32;--green:#255c47;--green2:#397a5c;--cream:#fcf7e8;--paper:#fffdf4;--ink:#253e34;--muted:#728477;--line:#e5e1cd;--gold:#f8ba49;--shadow:0 6px 18px #354a3111;--si:Sinhala,"Noto Sans Sinhala",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;font-family:"Trebuchet MS",Arial,sans-serif;background:#eeeadd;color:var(--ink)}
+body{background:radial-gradient(ellipse at top,#fbf7e5 0%,#eeeadd 65%)}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer; -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible,select:focus-visible{outline:3px solid #eeac29;outline-offset:3px}
+button:disabled{cursor:default}
+.we-app{max-width:1550px;margin:auto;min-height:100vh}
+.we-header{height:102px;display:flex;align-items:center;justify-content:space-between;padding:14px clamp(20px,3.6vw,58px);background:linear-gradient(118deg,#193d34,#255c46);color:#fffbed;border-bottom:5px solid #e1b255;box-shadow:0 4px 14px #183b3233;position:relative}
+.we-header:after{content:"";position:absolute;inset:8px 0 auto;height:1px;background:#ffffff14}
+.brand{display:flex;align-items:center;gap:15px}
+.brand-mark{display:grid;place-items:center;width:63px;height:63px;border-radius:21px 22px 25px 20px;background:linear-gradient(135deg,#ffe291,#dba132);border:2px solid #f7d376;box-shadow:0 5px 0 #a97827,inset 2px 3px 3px #fff4b8c0,0 8px 13px #132e29a0;transform:rotate(-5deg);color:#254d3c;font:800 40px var(--si)}
+.brand-mark span{line-height:1.1;transform:rotate(5deg)}
+.studio{font-size:10px;letter-spacing:2px;font-weight:800;color:#b9d4b6;margin-bottom:2px}
+h1{font:800 clamp(22px,2.5vw,34px)/1.13 var(--si);margin:0;letter-spacing:-.3px;display:flex;align-items:baseline;gap:13px}
+h1 small{font:700 19px/1.1 "Trebuchet MS",sans-serif;letter-spacing:-.4px;color:#f4cc72}
+.header-actions{display:flex;align-items:center;gap:12px}
+.ticket-counter{display:flex;align-items:center;gap:9px;border:1px solid #82a58a50;background:#1331286c;padding:9px 14px;border-radius:16px}
+.ticket-counter b{display:block;font-size:22px;line-height:1}
+.ticket-counter small{display:block;color:#d4ddc6;font-size:11px}
+.ticket-icon{width:31px;height:23px;border-radius:5px;background:linear-gradient(#ffe59b,#eda93c);box-shadow:0 3px 0 #a06c2a,inset 0 0 0 2px #e9af48;transform:rotate(-14deg);color:#84571e;display:grid;place-items:center;font-style:normal}
+.icon-button,.header-button{border:1px solid #9cbaa060;background:#46785b80;color:#fffaf0;border-radius:14px;padding:12px;min-height:48px;box-shadow:0 3px 0 #112c258a;display:flex;align-items:center;gap:8px;font-weight:bold;font-size:13px}
+.icon-button{width:46px;justify-content:center;font-size:24px}.icon-button.off{opacity:.65}.shed-icon{font-size:20px}
+main{padding:23px clamp(16px,3.6vw,58px) 0}
+.route-bar{display:flex;align-items:center;gap:28px;background:#fffdf5;border:1px solid #dedaca;border-radius:20px;padding:17px 20px;margin-bottom:21px;box-shadow:0 4px 0 #e0dccd;min-height:90px}
+.route-label{flex:none;width:155px;padding-right:15px;border-right:1px solid #e6e2d3}
+.route-label strong{display:block;font-size:15px}.route-label span{font-size:11px;color:#7c8d80;display:block;line-height:1.45;margin-top:4px}
+.stations{flex:1;min-width:0;display:flex;position:relative;justify-content:space-between;align-items:center;gap:4px}
+.stations:before{content:"";position:absolute;top:21px;left:7%;right:7%;height:6px;border-radius:6px;background:repeating-linear-gradient(90deg,#cec3a6 0 12px,#e6decb 12px 18px);box-shadow:0 2px 0 #bdad8c}
+.station-stop{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:none;padding:0;z-index:1;line-height:1.1}
+.stop-disc{position:relative;width:45px;height:45px;border-radius:45%;display:grid;place-items:center;font-size:17px;background:linear-gradient(#e9e3d4,#d0c8b5);border:3px solid #fff9e7;box-shadow:0 3px 0 #b8b09a,inset 1px 2px 2px #fff9e6;color:#7b7a69}
+.station-stop.unlocked .stop-disc{background:linear-gradient(#a6cb8c,#64936a);box-shadow:0 3px 0 #54765a,inset 2px 3px 3px #d0e6b8;color:#214735}
+.station-stop.active .stop-disc{background:linear-gradient(#ffd879,#e7a33d);color:#573d22;box-shadow:0 3px 0 #c38932,0 0 0 3px #f2c77480,inset 2px 3px 3px #fff2b4;transform:rotate(-6deg)}
+.stop-name{font-size:11px;font-weight:700;color:#8a907c;white-space:nowrap}
+.station-stop.unlocked .stop-name{color:#345f46}.station-stop.active .stop-name{color:#876020}
+.station-stop:disabled{cursor:default}
+.game-grid{display:grid;grid-template-columns:minmax(215px,255px) minmax(0,1fr);gap:20px;align-items:start}
+.mission-panel,.loading-dock{background:var(--paper);border:1px solid #e0dcc9;border-radius:21px;box-shadow:var(--shadow)}
+.mission-panel{padding:20px 18px}
+.panel-top{display:flex;align-items:center;justify-content:space-between}
+.little-label{font-size:10px;font-weight:800;letter-spacing:1.5px;color:#658372}
+.route-count{font-size:11px;font-weight:800;color:#957243;background:#f5e9cb;padding:5px 7px;border-radius:9px}
+.station-board{margin:15px -2px 0;display:flex;gap:11px;align-items:center;padding:15px 11px;border-radius:14px;background:linear-gradient(145deg,#eaf1da,#f6f1dc);border:1px solid #d9e1c6}
+.station-pin{background:linear-gradient(140deg,#ffdf89,#e4ad46);color:#935b20;box-shadow:0 4px 0 #b98935,inset 1px 2px 2px #fff4bc;width:41px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:23px;flex:none;transform:rotate(-5deg)}
+.station-board span{font:700 20px/1.3 var(--si);color:#345d44}
+.station-board h2{margin:2px 0 0;font-size:17px}
+.theme-row{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;margin:17px 0 8px;font-weight:bold}.theme-row span:last-child{color:#80765b;white-space:nowrap}
+.cargo-progress{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.progress-piece{display:grid;place-items:center;aspect-ratio:1.15;border:1px dashed #d2cab6;border-radius:8px;background:#f3f0e2;color:#acaa95;font-size:16px}
+.progress-piece.done{border:1px solid #73a27c;background:linear-gradient(#b6d599,#78af77);color:#27513b;box-shadow:inset 1px 2px 2px #d3edb9,0 2px 0 #639365}
+.panel-divider{height:1px;background:#e6e0ce;margin:20px 0}
+.mode-heading{display:flex;align-items:center;justify-content:space-between;font-weight:bold;font-size:13px;gap:5px;margin-bottom:9px}
+.age-tag{background:#e4ebd5;color:#587251;border-radius:8px;font-size:11px;padding:5px 6px;white-space:nowrap}
+select{width:100%;padding:12px 9px;background:#f8f6e9;border:1px solid #d9d4bd;border-radius:11px;font-size:13px;font-weight:bold;cursor:pointer}
+.mode-description{color:#758678;font-size:12px;line-height:1.5;margin:8px 0 15px;min-height:31px}
+.mission-tip{padding:12px 10px;border:1px solid #e9dfbd;background:#fcf2d8;border-radius:13px;display:flex;gap:9px;align-items:flex-start}
+.tip-mark{flex:none;border-radius:50%;width:22px;height:22px;background:#edcd75;box-shadow:0 2px 0 #cda64d;color:#79602d;font-size:14px;display:grid;place-items:center;font-weight:900}
+.mission-tip p{font-size:12px;line-height:1.48;margin:0;color:#7a6e51}
+.quiet-button{margin:19px 0 0;padding:0;border:0;background:none;color:#397759;font-weight:bold;width:100%;text-align:left;font-size:13px;display:flex;justify-content:space-between}
+.main-game{min-width:0;display:grid;gap:16px}
+.scene{height:clamp(395px,38vw,525px);min-height:390px;position:relative;overflow:hidden;border-radius:23px;background:#92b7a0;isolation:isolate;border:3px solid #fffdf0;box-shadow:0 5px 0 #bfc1a5,0 9px 22px #2d4a3724}
+.scene-bg{position:absolute;inset:0;background-position:50% 55%;background-size:cover;transition:filter .5s;transform-origin:center bottom}
+.scene-bg.route-sprite{background-size:200% 300%;background-repeat:no-repeat}
+.scene-light{position:absolute;inset:0;background:linear-gradient(#233f382d,transparent 28%,transparent 75%,#30492a3b);pointer-events:none}
+.scene-head{position:absolute;left:17px;right:17px;top:17px;display:flex;justify-content:space-between;align-items:center;z-index:6;gap:6px}
+.scene-station,.audio-button{background:#fff9e8ed;border:1px solid #fff7d7;color:#315a43;border-radius:20px;padding:10px 13px;box-shadow:0 3px 7px #25402c33;font-size:12px;font-weight:bold;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.signal-dot{width:10px;height:10px;background:#5da56c;border:2px solid #3c734e;border-radius:50%;box-shadow:0 0 0 3px #a5d8a77a}
+.audio-button{cursor:pointer}.audio-button span{font-size:19px;line-height:.8}
+.clue-card{position:absolute;z-index:5;top:76px;left:24px;display:flex;align-items:center;gap:14px;max-width:calc(100% - 48px);padding:11px 19px 11px 9px;border-radius:19px;background:linear-gradient(128deg,#fffdf1fa,#f7efd9f5);border:2px solid #fdf8e4;box-shadow:0 5px 0 #d3bd8f8c,0 10px 20px #4650392c;min-height:117px}
+.clue-art{width:104px;height:104px;border-radius:17px;flex:none;background-color:#e8ebd4;background-repeat:no-repeat;background-image:url(assets/cargo.webp);background-size:400% 400%;box-shadow:inset 0 2px 5px #4d6a3620;border:1px solid #d9e3c6}
+.clue-art.sheet2{background-image:url(assets/cargo2.webp)}.clue-art.hidden-art{background-image:none;display:grid;place-items:center;background:linear-gradient(135deg,#e3eee1,#bfd3b9)}
+.clue-art.hidden-art:after{content:"♫";font-size:48px;color:#538465;filter:drop-shadow(0 2px 0 #a6c2a7)}
+.clue-text h2{font-size:clamp(20px,2.6vw,32px);margin:4px 0;color:#234f39;line-height:1.12;letter-spacing:-.8px}
+.clue-text p{font-size:12px;line-height:1.4;margin:3px 0;color:#78826b}
+.clue-si{display:block;color:#af7829;font:700 27px/1.4 var(--si);margin-top:2px}
+.rail-bed{position:absolute;left:-2%;right:-2%;height:47px;bottom:10px;z-index:1;background:linear-gradient(0deg,#80735c,#a99b76);box-shadow:0 5px 0 #5c6143a6;border-radius:8px;transform:rotate(-.4deg);overflow:hidden}
+.rail-bed:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 27px,#735b3d 27px 45px,transparent 45px 55px);opacity:.9;box-shadow:inset 0 4px 5px #57482a72}
+.rail-bed i{position:absolute;height:7px;left:0;right:0;background:linear-gradient(#d9d4b7,#7f8879);border-radius:5px;box-shadow:0 3px 0 #4c5445;top:6px}.rail-bed i:nth-child(2){top:35px}
+.train-track{position:absolute;left:0;right:0;bottom:31px;z-index:3;display:flex;justify-content:center;align-items:flex-end;padding:0 16px 0 10px}
+.train{display:flex;justify-content:center;align-items:flex-end;gap:1px;width:min(100%,900px);transform-origin:center bottom;will-change:transform}
+.engine{width:clamp(115px,23%,215px);height:auto;flex:0 0 auto;position:relative;align-self:flex-end;z-index:2;margin-right:-3px;display:flex;align-items:flex-end}
+.engine img{width:100%;display:block;filter:var(--engine-filter,none) drop-shadow(0 7px 3px #292b2160);object-fit:contain;object-position:bottom;aspect-ratio:1.65}
+.steam{position:absolute;z-index:4;left:21%;top:6%;width:10px;height:10px;pointer-events:none}
+.steam i{position:absolute;border-radius:48% 53% 48% 45%;width:18px;height:17px;background:radial-gradient(circle at 26% 25%,#fffef0,#ebdfd2 70%);opacity:0;box-shadow:inset -3px -1px 3px #bab7a950;animation:steam 3s infinite steps(12,end)}
+.steam i:nth-child(2){animation-delay:1s}.steam i:nth-child(3){animation-delay:2s}
+@keyframes steam{0%{opacity:0;transform:translate(0,0) scale(.55)}15%{opacity:.8}100%{opacity:0;transform:translate(38px,-92px) scale(2.7)}}
+.carriages{display:flex;align-items:flex-end;justify-content:center;gap:9px;min-width:0;flex:0 1 auto}
+.carriage{position:relative;border:0;background:none;padding:0 0 20px;min-width:0;width:clamp(67px,8.2vw,118px);max-width:118px;cursor:default;touch-action:manipulation}
+.carriage.word-car{width:clamp(90px,12vw,170px);max-width:170px}
+.carriage:before{content:"";position:absolute;top:65%;left:-13px;width:17px;height:7px;border-radius:3px;background:linear-gradient(#aa9a75,#66573c);z-index:-1;box-shadow:0 1px 0 #443f31}
+.carriage-body{position:relative;display:flex;align-items:center;justify-content:center;min-height:68px;height:clamp(65px,8vw,105px);padding:12px 6px 5px;background:linear-gradient(150deg,#e9bd69,#d09b4b 22%,#bb7e40 85%);border:3px solid #976b35;border-radius:15px 16px 13px 12px;box-shadow:inset 3px 4px 3px #fff1b58c,inset -3px -4px 3px #94642d7f,0 5px 0 #72522f;color:#583c25}
+.carriage-body:before{position:absolute;content:"";height:11px;left:-5px;right:-5px;top:-6px;background:linear-gradient(#dfb47f,#a77740);border:2px solid #885d32;border-radius:10px;box-shadow:inset 0 2px 1px #fbe1af,0 2px 0 #73542e}
+.carriage-label{position:relative;z-index:2;width:100%;height:76%;display:flex;align-items:center;justify-content:center;border:2px dashed #fff2c5b5;border-radius:10px;font:700 clamp(25px,3.4vw,44px)/1.2 var(--si);color:#fff2d2;text-shadow:0 2px 0 #966c3a;white-space:nowrap}
+.word-car .carriage-label{font-size:clamp(13px,1.9vw,24px);letter-spacing:-.7px}
+.carriage.filled .carriage-body{background:linear-gradient(150deg,#b9dba0,#78aa78 35%,#4b815f);border-color:#426f52;box-shadow:inset 3px 4px 3px #ecfac0a0,inset -3px -4px 3px #375e4880,0 5px 0 #3f604a}
+.carriage.filled .carriage-body:before{background:linear-gradient(#9ec592,#5b9871);border-color:#437857;box-shadow:inset 0 2px 1px #d7efb3,0 2px 0 #345d44}
+.carriage.filled .carriage-label{color:#fffce6;text-shadow:0 2px 0 #375d42;border:0}
+.carriage.target:not(.filled) .carriage-body{outline:3px solid #ffdf8c;outline-offset:2px;animation:targetpulse 2s infinite}
+@keyframes targetpulse{50%{outline-color:#fff5c2;box-shadow:0 0 15px #ffde7e,inset 3px 4px 3px #fff4bf,0 5px 0 #72522f}}
+.wheel{position:absolute;bottom:1px;width:22px;height:22px;background:radial-gradient(circle,#e2ab53 0 20%,#5a453b 22% 32%,#b85a3e 35% 53%,#492f29 57% 66%,#302d29 70%);border-radius:47%;border:2px solid #403a32;box-shadow:inset 1px 1px 2px #b07d64,0 2px 2px #3233259c}
+.wheel.left{left:12%}.wheel.right{right:12%}
+.carriage.wrong{animation:wobble .35s steps(8,end)}
+@keyframes wobble{25%,75%{transform:translateX(-5px) rotate(-2deg)}50%{transform:translateX(5px) rotate(2deg)}}
+.scene-status{position:absolute;bottom:165px;right:21px;z-index:4;background:#fff9e3ee;color:#315c40;max-width:38%;padding:9px 14px;border-radius:12px;font-size:15px;font-weight:bold;box-shadow:0 3px 0 #b2ab83}
+.scene-status:empty{display:none}
+.scene.departing .train{animation:depart 2.6s steps(58,end) both}
+.scene.departing .wheel{animation:spin .45s linear infinite}
+.scene.departing .scene-bg{animation:landscapeMove 2.6s steps(65,end) both}
+.scene.departing .steam i{animation-duration:1.3s}
+@keyframes spin{to{transform:rotate(-360deg)}}
+@keyframes depart{0%{transform:translateX(0)}12%{transform:translateX(2%) translateY(-2px)}80%,100%{transform:translateX(-125%)}}
+@keyframes landscapeMove{to{filter:saturate(1.13) brightness(1.05)}}
+.journey-badge{position:absolute;bottom:78px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#fff9e6,#f6db92);border:2px solid #ffe4a4;border-radius:18px;padding:14px 20px;display:flex;align-items:center;gap:13px;z-index:9;box-shadow:0 5px 0 #ab833a,0 14px 30px #1e442e55;white-space:nowrap;animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{opacity:0;translate:0 16px;scale:.8}to{opacity:1;translate:0 0;scale:1}}
+.journey-badge>span{font-size:33px;color:#ce8c29;line-height:1}.journey-badge b{display:block;font-size:19px;color:#4b623f}.journey-badge small{color:#96752b;font-size:12px}
+.loading-dock{padding:16px 19px;min-height:185px}
+.dock-header{display:flex;align-items:center;justify-content:space-between;gap:10px}.dock-header h2{font-size:19px;margin:0 0 3px}.dock-header p{font-size:12px;margin:0;color:#748575}
+.hint-button{background:#f5edd2;border:1px solid #dfd1a4;border-radius:12px;font-size:12px;font-weight:bold;color:#8d6a2c;padding:9px 12px;white-space:nowrap;box-shadow:0 2px 0 #d8c496}
+.hint-button span{font-size:17px;vertical-align:middle}
+.choices{display:flex;align-items:flex-end;justify-content:center;gap:14px;flex-wrap:wrap;padding:16px 0 12px;min-height:93px}
+.choice{position:relative;padding:0 0 11px;width:clamp(62px,8vw,99px);background:none;border:none;transition:transform .14s;touch-action:pan-y;flex:none}
+.choice.word-choice{width:auto;min-width:92px;padding:0 0 11px}
+.choice .mini-car{display:grid;place-items:center;position:relative;min-height:51px;padding:3px 9px;border:2px solid var(--rim);background:linear-gradient(140deg,var(--top),var(--base) 55%,var(--bottom));border-radius:11px 12px 10px 9px;box-shadow:inset 2px 3px 1px #ffffff50,inset -2px -3px 2px #28251428,0 4px 0 var(--rim);font:700 26px/1.5 var(--si);color:#fffbed;text-shadow:0 1px 2px #39291d9c;user-select:none}
+.choice.word-choice .mini-car{font-size:19px;padding-inline:13px}
+.choice .wheel{width:15px;height:15px;bottom:0}
+.choice:hover:not(:disabled){transform:translateY(-4px) rotate(-1deg)}.choice:active:not(:disabled){transform:translateY(2px)}
+.choice.used{opacity:.23;filter:grayscale(.6);cursor:default}
+.choice.shake{animation:wobble .36s steps(8,end)}
+.choice.hinted .mini-car{outline:3px solid #eab84e;outline-offset:3px;animation:targetpulse 1s infinite}
+.dock-bottom{display:flex;justify-content:space-between;align-items:center;min-height:31px;gap:10px}
+#feedback{font-size:12px;color:#788476;line-height:1.4;margin:0}
+#feedback.success{color:#317749;font-weight:bold}#feedback.try{color:#a66a30}
+.primary{border:1px solid #27553d;background:linear-gradient(#4a976c,#31764e);color:#fffbed;font-weight:800;border-radius:12px;padding:12px 17px;box-shadow:0 3px 0 #225c3b;white-space:nowrap;font-size:13px}
+.primary span{margin-left:9px}
+footer{display:flex;justify-content:space-between;gap:12px;color:#7e8977;font-size:11px;padding:24px 3px 18px}.footer-brand span{color:#b68c43}
+dialog{border:0;max-width:min(590px,calc(100vw - 26px));width:100%;max-height:90vh;overflow:auto;border-radius:22px;padding:0;background:#fffdf1;color:var(--ink);box-shadow:0 12px 60px #12291f82}dialog::backdrop{background:#18372d99;backdrop-filter:blur(3px)}
+.dialog-inner{position:relative;padding:26px}.close-modal{position:absolute;top:13px;right:15px;border:none;background:#eee9d8;width:34px;height:34px;border-radius:50%;font-size:22px;display:grid;place-items:center;color:#697969}
+.dialog-inner h2{font-size:25px;margin:3px 30px 13px 0;color:#27583f}.dialog-inner p,.dialog-inner li{font-size:14px;line-height:1.6;color:#677b67}
+.shed-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.engine-card{padding:12px;border:1px solid #dedac5;border-radius:15px;background:#f7f4e4;text-align:center}.engine-card img{width:100%;height:108px;object-fit:contain}.engine-card b{display:block;font-size:14px;margin:5px}.engine-card button{font-size:12px;white-space:normal;padding:7px 9px}.engine-card.selected{border:2px solid #6d9d70;background:#edf2df}.engine-card small{display:block;color:#84917a;padding:5px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:99;max-width:90vw;background:#244d3d;color:#fff9e8;border-radius:13px;padding:11px 19px;box-shadow:0 4px 12px #1b302a4c;font-size:13px;text-align:center;transition:all .22s}.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(min-width:1440px){.game-grid{grid-template-columns:275px minmax(0,1fr)}.scene{height:525px}.mission-panel{padding:23px}.clue-card{top:80px;left:29px}.clue-art{width:125px;height:125px}}
+@media(max-width:950px){.we-header{height:88px}h1{display:block}h1 small{display:block;font-size:13px;margin-top:3px}.game-grid{grid-template-columns:203px minmax(0,1fr);gap:13px}.mission-panel{padding:15px 12px}.route-bar{gap:12px;padding:15px}.route-label{width:130px}.stop-name{font-size:10px}.scene{height:410px}.carriage{width:clamp(47px,7.2vw,89px)}.carriage.word-car{width:clamp(63px,8vw,120px)}.carriages{gap:7px}.carriage-body{height:72px}.carriage-label{font-size:31px}.word-car .carriage-label{font-size:15px}.engine{width:21%;min-width:92px}.clue-art{width:90px;height:90px}.clue-card{top:73px;left:14px}.choices{gap:10px}.loading-dock{padding:14px}.choice{width:66px}.scene-status{bottom:145px;font-size:12px}}
+@media(max-width:700px){main{padding:12px 11px 0}.we-header{height:auto;min-height:79px;padding:10px 12px}.brand{gap:8px}.brand-mark{width:44px;height:44px;font-size:29px;border-radius:14px}.studio{font-size:7px;letter-spacing:1px}.brand h1{font-size:22px}.header-actions{gap:5px}.ticket-counter{padding:6px 8px;gap:6px;border-radius:10px}.ticket-counter b{font-size:18px}.ticket-counter small{font-size:9px}.ticket-icon{width:20px;height:17px}.icon-button{width:35px;height:36px;min-height:auto;padding:8px;font-size:18px;border-radius:10px}.header-button{font-size:0;min-height:36px;padding:8px;border-radius:10px}.shed-icon{font-size:20px}
+.route-bar{display:block;padding:11px 12px 9px;margin-bottom:12px}.route-label{width:auto;border:none;margin-bottom:9px;display:flex;align-items:center;justify-content:space-between}.route-label strong{font-size:12px}.route-label span{font-size:10px;margin:0}.stop-disc{width:34px;height:34px;font-size:13px;border-width:2px}.stations:before{top:15px}.stop-name{font-size:8.5px}.station-stop:last-child .stop-name{font-size:7.5px}.game-grid{display:flex;flex-direction:column;gap:13px}.main-game{width:100%;gap:12px;order:0}.mission-panel{width:100%;order:1;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.panel-top{grid-column:1/-1}.station-board{margin:0;padding:10px 7px;grid-column:1;grid-row:2/4}.station-board span{font-size:18px}.station-board h2{font-size:15px}.station-pin{width:32px;height:34px;font-size:18px}.theme-row{margin:2px 0 0;font-size:11px}.cargo-progress{align-self:start}.panel-divider{grid-column:1/-1;margin:3px 0}.mode-heading{margin:0}.mission-panel select{grid-column:2;grid-row:5/7;align-self:center;padding:10px 6px}.mode-description{grid-column:1;margin:0;font-size:11px;min-height:0}.mission-tip{grid-column:1/-1;padding:8px}.quiet-button{margin:0;grid-column:1/-1}
+.scene{height:360px;min-height:360px;border-radius:18px}.scene-head{left:10px;right:10px;top:10px}.scene-station,.audio-button{font-size:10px;padding:9px 10px}.scene-bg.route-sprite{background-size:200% 300%}.clue-card{top:61px;left:10px;max-width:calc(100% - 20px);padding:8px 12px 8px 7px;gap:8px;min-height:89px;border-radius:14px}.clue-art{width:76px;height:76px;border-radius:12px}.clue-text h2{font-size:23px}.clue-text p{font-size:11px}.clue-si{font-size:23px}.little-label{font-size:9px;letter-spacing:1.1px}.train-track{padding:0 5px;bottom:26px}.train{width:100%;gap:0}.engine{min-width:61px;width:24%;margin-right:-2px}.carriages{gap:5px;flex:1;justify-content:flex-start}.carriage{width:clamp(38px,15vw,79px);min-width:0;padding-bottom:15px}.carriage.word-car{width:clamp(39px,16.8vw,89px)}.carriage-body{height:61px;min-height:49px;border-width:2px;border-radius:9px;padding:9px 2px 3px}.carriage-body:before{height:8px;left:-3px;right:-3px;top:-4px}.carriage:before{left:-7px;width:10px;top:60%;height:5px}.carriage-label{font-size:26px;border-width:1.5px}.word-car .carriage-label{font-size:clamp(9px,2.8vw,15px);letter-spacing:-.5px;white-space:normal;overflow-wrap:anywhere;text-align:center}.wheel{width:17px;height:17px}.rail-bed{bottom:8px;height:39px}.rail-bed i:nth-child(2){top:27px}.scene-status{bottom:132px;right:10px;max-width:50%;font-size:11px;line-height:1.4}.loading-dock{padding:13px;min-height:0}.dock-header h2{font-size:17px}.dock-header p{font-size:11px}.hint-button{font-size:11px;padding:7px 8px}.choices{gap:10px;padding:13px 0 9px;min-height:0}.choice{width:58px}.choice .mini-car{font-size:24px;min-height:47px;padding:3px 5px}.choice.word-choice{min-width:72px}.choice.word-choice .mini-car{font-size:17px;padding-inline:7px}.dock-bottom{min-height:28px}#feedback{font-size:11px}.primary{font-size:12px;padding:10px 12px}.journey-badge{bottom:70px;padding:11px 13px}.journey-badge b{font-size:16px}footer{font-size:9px;padding:17px 3px}.footer-brand{display:none}
+}
+@media(max-width:380px){.studio{display:none}.brand h1{font-size:19px}.brand-mark{width:39px;height:39px}.stop-name{font-size:7px}.scene{height:330px;min-height:330px}.clue-art{width:68px;height:68px}.clue-text h2{font-size:21px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+@media(max-width:700px){.scene-bg.route-sprite{width:max(100%,535px);left:50%;right:auto;transform:translateX(-50%)}}
+/* Real sculpted clay wagon artwork, alongside the illustrated locomotive. */
+.engine{width:clamp(145px,29%,260px)}
+.engine img{aspect-ratio:2.136}
+.carriage{width:clamp(72px,10.3vw,148px);max-width:148px;padding:0;margin-left:-3px}
+.carriage.word-car{width:clamp(100px,12vw,171px);max-width:171px}
+.carriages{gap:0}
+.carriage:before{display:none}
+.carriage-body{display:block;height:auto;min-height:0;aspect-ratio:1.62;padding:0;border:0;border-radius:0;background:none!important;box-shadow:none!important;position:relative}
+.carriage-body:before{content:"";position:absolute;inset:0;width:auto;height:auto;background:url(assets/wagon.webp) center center/100% 100% no-repeat!important;border:0!important;border-radius:0;box-shadow:none!important;filter:drop-shadow(0 4px 2px #28362255)}
+.carriage.filled .carriage-body:before{filter:hue-rotate(72deg) saturate(.78) brightness(1.1) drop-shadow(0 4px 2px #28362255)}
+.carriage-label,.carriage.filled .carriage-label{position:absolute;inset:17% 15% 40%;width:auto;height:auto;display:grid;place-items:center;font-size:clamp(24px,3vw,45px);color:#fffce6;text-shadow:0 2px 2px #633e20,0 0 3px #775331;border:0;background:none;border-radius:8px}
+.carriage.target:not(.filled) .carriage-body{outline:0;animation:none}
+.carriage.target:not(.filled) .carriage-label{outline:2px dashed #fff4c8;outline-offset:0;animation:targetpulse 1.8s infinite}
+.carriage:not(.filled) .carriage-label{color:#fff0cd}
+.word-car .carriage-label{font-size:clamp(13px,1.9vw,25px);inset:16% 12% 40%}
+.carriage .wheel,.choice .wheel{display:none}
+.scene.departing .carriage .wheel{display:block;width:16%;height:auto;aspect-ratio:1;bottom:2%;background:radial-gradient(circle,#e4ab50 0 17%,#b9412f 19% 29%,transparent 33%),repeating-conic-gradient(#b94d37 0deg 13deg,#73402c 13deg 44deg);border:3px solid #b95238;box-shadow:inset 0 0 2px #42291e;opacity:.85}
+.scene.departing .carriage .wheel.left{left:17%}.scene.departing .carriage .wheel.right{right:17%}
+.choice{width:clamp(70px,8vw,108px);padding:0}
+.choice.word-choice{width:auto;min-width:100px;padding:0}
+.choice .mini-car{background:none;border:0;padding:4px 8px 23%;height:auto;aspect-ratio:1.72;box-shadow:none;display:grid;place-items:center;isolation:isolate;line-height:1.25;font-size:clamp(22px,2.7vw,30px)}
+.choice.word-choice .mini-car{aspect-ratio:auto;min-height:60px;padding:5px 15px 23%;font-size:19px}
+.choice .mini-car:before{content:"";position:absolute;inset:0;background:url(assets/wagon.webp) center center/100% 100% no-repeat;z-index:-1;filter:var(--wagon-filter,none) drop-shadow(0 3px 2px #5e482530)}
+.choice.hinted .mini-car{outline:2px solid #e9bb54;outline-offset:2px;border-radius:13px}
+.choices{padding:10px 0 13px;gap:8px;min-height:83px}
+.loading-dock{min-height:159px}
+@media(min-width:701px) and (max-height:1000px){.we-header{height:88px}.route-bar{min-height:77px;padding:13px 18px;margin-bottom:17px}main{padding-top:18px}.scene{height:clamp(400px,calc(100vh - 440px),470px)}footer{padding:17px 3px 13px}}
+@media(max-width:950px) and (min-width:701px){.engine{width:26%;min-width:108px}.carriage{width:clamp(60px,7.5vw,95px)}.carriage.word-car{width:clamp(72px,10vw,130px)}.word-car .carriage-label{font-size:15px}}
+@media(max-width:700px){
+ .mission-panel{order:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:9px 11px;gap:4px 10px;align-items:center;border-radius:15px}
+ .main-game{order:1}
+ .panel-top,.station-board,.panel-divider,.mode-description,.mission-tip{display:none}
+ .theme-row{grid-column:1;grid-row:1;margin:0;font-size:10px}.cargo-progress{grid-column:1;grid-row:2;gap:4px}
+ .progress-piece{aspect-ratio:1.7;font-size:12px;border-radius:5px}
+ .mode-heading{grid-column:2;grid-row:1;font-size:10px}.age-tag{padding:2px 4px;font-size:10px}
+ .mission-panel select{grid-column:2;grid-row:2;padding:7px 5px;font-size:11px}.quiet-button{grid-column:1/-1;grid-row:3;font-size:10px;padding-top:2px}
+ .scene{height:325px;min-height:325px}
+ .engine{width:25%;min-width:65px}.carriages{flex:0 1 auto;justify-content:center;gap:0}
+ .carriage{width:clamp(46px,17vw,92px);padding:0;margin-left:-2px}
+ .carriage.word-car{width:clamp(45px,17vw,95px)}
+ .carriage-label{font-size:clamp(19px,6vw,27px)}
+ .word-car .carriage-label{font-size:clamp(9px,2.6vw,15px);white-space:normal}
+ .choices{gap:6px;min-height:0;padding:11px 0 10px}
+ .choice{width:clamp(52px,15vw,68px)}.choice .mini-car{font-size:21px;padding-bottom:19%}
+ .choice.word-choice{min-width:72px}.choice.word-choice .mini-car{font-size:15px;padding:3px 8px 21%;min-height:42px}
+ .loading-dock{min-height:0}
+}
+@media(max-width:380px){.scene{height:300px;min-height:300px}.clue-card{top:59px}}
+.delivered-cargo,.loaded-cargo{display:block;background-image:url(assets/cargo.webp);background-size:400% 400%;background-repeat:no-repeat}
+.delivered-cargo.sheet2,.loaded-cargo.sheet2{background-image:url(assets/cargo2.webp)}
+.delivered-cargo{width:90%;height:100%;min-height:25px}
+.loaded-cargo{position:absolute;z-index:5;width:78%;aspect-ratio:1;left:11%;bottom:73%;filter:drop-shadow(0 3px 1px #283b2b55);animation:loadCargo .6s steps(9,end) both;pointer-events:none}
+@keyframes loadCargo{from{transform:translateY(-75px) scale(.65);opacity:.4}to{transform:translateY(0) scale(1);opacity:1}}
+@keyframes landscapeMove{0%{scale:1;translate:0 0}100%{scale:1.07;translate:1.4% 0;filter:saturate(1.05) brightness(1.03)}}
+@media(max-width:700px){.delivered-cargo{width:84%;min-height:16px}.loaded-cargo{width:95%;left:2.5%}}
+.cargo-progress{grid-template-columns:repeat(5,minmax(0,1fr))}
+.progress-piece{min-width:0}
+@media(max-width:700px){.delivered-cargo{min-height:0;width:100%}.cargo-progress{min-width:0}.theme-row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+/* Handcrafted steel rails and ballast, with the foreground wheel treads
+ * anchored to the crown of the near rail at every viewport width. */
+.scene{--track-height:140px;--rail-contact:calc(var(--track-height) * .313)}
+.rail-bed{
+ left:0;right:0;bottom:-1px;height:var(--track-height);
+ background: url(assets/track.webp) center bottom/auto 100% repeat-x;
+ border-radius:0;transform:none;box-shadow:none;overflow:visible;
+ pointer-events:none;z-index:1
+}
+.rail-bed:before,.rail-bed i{display:none}
+.train-track{bottom:calc(var(--rail-contact) - 3px)}
+.engine img{filter:var(--engine-filter,none) drop-shadow(0 2px 1px #292b214d)}
+.engine:before,.carriage:after{
+ content:"";position:absolute;left:8%;right:8%;height:9px;bottom:-1px;
+ background:radial-gradient(ellipse at center,#141b15ad 0%,#1c211c42 46%,transparent 76%);
+ border-radius:50%;pointer-events:none;z-index:-1
+}
+.carriage-body:before{filter:drop-shadow(0 2px 1px #28362248)}
+.carriage.filled .carriage-body:before{filter:hue-rotate(72deg) saturate(.78) brightness(1.1) drop-shadow(0 2px 1px #28362248)}
+/* Wheels are placed over the original sculpted wheel hubs as the train rolls. */
+.scene.departing .carriage .wheel,.scene.arriving .carriage .wheel{
+ display:block;position:absolute;width:17%;height:auto;aspect-ratio:1;bottom:6%;
+ background:radial-gradient(circle,#e4ab50 0 17%,#b9412f 19% 29%,transparent 33%),repeating-conic-gradient(#b94d37 0deg 13deg,#73402c 13deg 44deg);
+ border:2px solid #b95238;box-shadow:inset 0 0 2px #42291e;opacity:.93;
+ animation:spin .56s linear infinite;
+}
+.scene.departing .carriage .wheel.left,.scene.arriving .carriage .wheel.left{left:16%}
+.scene.departing .carriage .wheel.right,.scene.arriving .carriage .wheel.right{right:16%}
+/* The scenery zooms in for the departing delivery and holds its final frame.
+ * Next Delivery resets that zoom, then a fresh train rolls in from the right. */
+.scene.departing .train{animation:depart 2.4s cubic-bezier(.48,.06,.79,.58) both}
+.scene.departing .scene-bg{animation:landscapeMove 2.4s ease-in-out both}
+@keyframes depart{from{transform:translateX(0)}to{transform:translateX(-145%)}}
+@keyframes landscapeMove{
+ from{scale:1;translate:0 0;filter:saturate(1) brightness(1)}
+ to{scale:1.10;translate:0 0;filter:saturate(1.05) brightness(1.03)}
+}
+.scene.resetting .train{visibility:hidden}
+.scene.resetting .scene-bg{animation:landscapeReset .72s ease-in-out both}
+@keyframes landscapeReset{
+ from{scale:1.10;translate:0 0;filter:saturate(1.05) brightness(1.03)}
+ to{scale:1;translate:0 0;filter:saturate(1) brightness(1)}
+}
+.scene.arriving .train{animation:arrive 1.6s cubic-bezier(.11,.62,.24,1) both}
+.scene.arriving .steam i{animation-duration:1.3s}
+@keyframes arrive{from{transform:translateX(145%)}to{transform:translateX(0)}}
+@keyframes wobble{25%,75%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
+@media(max-width:700px){.scene{--track-height:108px}.train-track{bottom:calc(var(--rail-contact) - 2px)}.engine:before,.carriage:after{height:6px}}
+/* Match the original sprite proportions; allow a tiny tread overlap with
+ * the polished rail head so there's no visible gap beneath the wheels. */
+.engine img{aspect-ratio:2}
+.carriage-body{aspect-ratio:2}
+.train-track{bottom:calc(var(--rail-contact) - 6px)}
+.carriage-label,.carriage.filled .carriage-label{font-size:clamp(22px,2.9vw,40px)}
+.word-car .carriage-label{font-size:clamp(13px,1.8vw,24px)}
+@media(max-width:700px){
+ .train-track{bottom:calc(var(--rail-contact) - 5px)}
+ .carriage-label,.carriage.filled .carriage-label{font-size:clamp(18px,5.7vw,26px)}
+ .word-car .carriage-label{font-size:clamp(9px,2.6vw,15px)}
+}
+.word-car .carriage-label,.word-car.filled .carriage-label{font-size:clamp(13px,1.8vw,24px)}
+@media(max-width:700px){.word-car .carriage-label,.word-car.filled .carriage-label{font-size:clamp(9px,2.6vw,15px)}}
+
+/* Five-delivery station finale. All cargo artwork is reused from the original
+ * handcrafted clay sprites so every object matches its learning challenge. */
+.station-celebration{
+ position:absolute;inset:0;z-index:12;display:grid;place-items:center;padding:14px;
+ background:linear-gradient(150deg,#173e32a8,#344e2b95);backdrop-filter:blur(2px)
+}
+.celebration-card{
+ position:relative;width:min(100%,515px);max-height:100%;overflow:auto;
+ padding:17px 23px 20px;border-radius:24px;text-align:center;
+ background:linear-gradient(150deg,#fffdf0,#fff0c9);
+ border:3px solid #ffe39c;box-shadow:0 6px 0 #c48d37,0 16px 40px #183c2a80;
+ animation:pop .42s cubic-bezier(.2,1.5,.4,1) both
+}
+.celebration-card:before,.celebration-card:after{
+ content:"✦";position:absolute;color:#d89f39;font-size:34px;text-shadow:0 2px 0 #ffef9b;
+ top:25px;left:30px;transform:rotate(-12deg);pointer-events:none
+}
+.celebration-card:after{left:auto;right:30px;top:27px;font-size:28px;transform:rotate(14deg)}
+.celebration-medal{
+ margin:0 auto 9px;width:58px;height:58px;border-radius:46%;display:grid;place-items:center;
+ background:linear-gradient(145deg,#ffe99f,#f6bd51 65%,#d68b2b);
+ border:3px solid #f6cf72;box-shadow:0 4px 0 #be7e2a,inset 1px 2px 0 #ffeec0;
+ transform:rotate(-7deg)
+}
+.celebration-medal i{width:39px;height:39px;border:2px solid #dba546;border-radius:50%;display:grid;place-items:center;color:#884d1a;font-style:normal;font-size:29px;background:linear-gradient(#fff0a8,#edba50);box-shadow:inset 1px 2px 2px #fff6cd}
+.celebration-card h2{font-size:clamp(25px,3vw,37px);letter-spacing:-.7px;line-height:1.1;margin:0 0 5px;color:#255d43}
+.celebration-card p{font-size:15px;font-weight:700;color:#857044;margin:0 0 12px}
+.celebration-cargo-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 auto 14px}
+.celebration-cargo-item{min-width:0;background:#fcf9e7;border:1px solid #e3d7ae;border-radius:13px;padding:5px 2px 4px;box-shadow:0 2px 0 #dccb9b65}
+.celebration-cargo-art,.convoy-cargo{display:block;background-image:url(assets/cargo.webp);background-size:400% 400%;background-repeat:no-repeat}
+.celebration-cargo-art.sheet2,.convoy-cargo.sheet2{background-image:url(assets/cargo2.webp)}
+.celebration-cargo-art{width:100%;max-width:78px;aspect-ratio:1;margin:auto}
+.celebration-cargo-word{display:block;font:700 clamp(9px,1.2vw,14px)/1.6 var(--si);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#305943}
+.celebration-rewards{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:13px}
+.celebration-rewards span{font-size:12px;font-weight:800;background:#e0edcf;color:#2a694a;padding:6px 9px;border-radius:20px;white-space:nowrap}
+.celebration-rewards span:last-child{background:#ffdfa0;color:#86561d}
+.celebration-continue{margin:auto;min-width:140px;box-shadow:0 3px 0 #16442f}
+.scene-bg-next{opacity:0;pointer-events:none}
+.scene.station-parade #clue-card,.scene.station-fading #clue-card{visibility:hidden}
+.scene.station-parade .scene-status{
+ top:69px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);
+ max-width:90%;text-align:center;white-space:nowrap
+}
+.scene.station-parade .train{
+ width:min(100%,960px);animation:stationCargoCross 5s linear both
+}
+.scene.station-parade .engine{flex:0 0 23%;min-width:67px;margin-right:-3px}
+.scene.station-parade .carriages{flex:1;min-width:0;max-width:77%;gap:0;justify-content:center}
+.scene.station-parade .cargo-wagon{flex:1 1 0;width:auto;max-width:138px;min-width:0;margin-left:-3px}
+.scene.station-parade .cargo-wagon .carriage-body{aspect-ratio:2}
+.scene.station-parade .cargo-wagon .carriage-label{
+ font:700 clamp(10px,1.35vw,20px)/1.18 var(--si);
+ inset:13% 12% 41%;text-shadow:0 1px 2px #375d42;white-space:nowrap
+}
+.convoy-cargo{position:absolute;z-index:4;left:3%;bottom:57%;width:94%;aspect-ratio:1;filter:drop-shadow(0 2px 1px #29382155);pointer-events:none}
+.scene.station-parade .carriage .wheel{
+ display:block;width:17%;height:auto;aspect-ratio:1;bottom:6%;
+ background:radial-gradient(circle,#e4ab50 0 17%,#b9412f 19% 29%,transparent 33%),repeating-conic-gradient(#b94d37 0deg 13deg,#73402c 13deg 44deg);
+ border:2px solid #b95238;box-shadow:inset 0 0 2px #42291e;opacity:.93;animation:spin .56s linear infinite
+}
+.scene.station-parade .carriage .wheel.left{left:16%}
+.scene.station-parade .carriage .wheel.right{right:16%}
+.scene.station-parade .steam i{animation-duration:1.15s}
+@keyframes stationCargoCross{
+ 0%{transform:translateX(145%)}
+ 37%{transform:translateX(10%)}
+ 61%{transform:translateX(-10%)}
+ 100%{transform:translateX(-145%)}
+}
+.scene.station-fading .train{visibility:hidden}
+.scene.station-fading .scene-bg-next{animation:stationSceneryIn 1s ease-in-out both}
+@keyframes stationSceneryIn{from{opacity:0}to{opacity:1}}
+@media(max-width:700px){
+ .station-celebration{padding:8px}
+ .celebration-card{padding:9px 11px 13px;border-radius:19px}
+ .celebration-card:before,.celebration-card:after{font-size:23px;top:15px;left:19px}
+ .celebration-card:after{left:auto;right:19px}
+ .celebration-medal{width:41px;height:41px;margin-bottom:7px}
+ .celebration-medal i{width:28px;height:28px;font-size:20px}
+ .celebration-card h2{font-size:24px}
+ .celebration-card p{font-size:12px;margin-bottom:8px}
+ .celebration-cargo-list{gap:4px;margin-bottom:9px}
+ .celebration-cargo-item{padding:2px 1px;border-radius:9px}
+ .celebration-cargo-word{font-size:9px}
+ .celebration-rewards{gap:5px;margin-bottom:9px}
+ .celebration-rewards span{font-size:10px;padding:5px 6px}
+ .celebration-continue{min-width:115px;padding:9px 12px;font-size:12px}
+ .scene.station-parade .train{width:100%}
+ .scene.station-parade .engine{flex:0 0 24%;min-width:54px}
+ .scene.station-parade .carriages{max-width:76%}
+ .scene.station-parade .cargo-wagon{margin-left:-1px}
+ .scene.station-parade .cargo-wagon .carriage-label{font-size:clamp(6px,1.9vw,11px);inset:10% 8% 38%}
+ .scene.station-parade .scene-status{top:50px;left:50%;font-size:11px}
+ .scene.station-parade .carriage .wheel{border-width:1px}
+}
+@media(prefers-reduced-motion:reduce){
+ .scene.station-parade .train{animation:none;transform:none}
+ .scene.station-fading .scene-bg-next{animation:none;opacity:1}
+}
+/* Keep the completed-station wagons tightly coupled to the locomotive. */
+.scene.station-parade .train{width:min(100%,900px)}
+.scene.station-parade .carriages{justify-content:flex-start}
+@media(max-width:700px){.scene.station-parade .train{width:100%}}
+
+/* The wider railway window gives the larger clay train and deep scenic
+ * miniature backgrounds breathing room. The actual wheel baseline remains
+ * anchored to the crown of the front rail. */
+.scene{
+ height:clamp(435px,calc(100vh - 335px),560px);min-height:435px;
+ border-radius:24px;--depth-x:0px;--depth-y:0px;
+}
+.scene-bg{
+ background-size:cover;background-repeat:no-repeat;
+ transform:translate3d(var(--depth-x),var(--depth-y),0) scale(1.035);
+ transform-origin:center bottom;
+ transition:transform .38s cubic-bezier(.2,.8,.3,1),filter .5s;
+}
+.scene-light{
+ background:linear-gradient(180deg,#203d3220,transparent 23%,transparent 68%,#16261937),
+ radial-gradient(ellipse at center,#ffffff00 55%,#2931272d 100%);
+}
+.train-track{bottom:calc(var(--rail-contact) - 7px);padding-inline:10px}
+.train{width:min(100%,1180px)}
+.engine{width:clamp(175px,34%,345px);min-width:0;flex:0 0 auto}
+.carriages{flex:0 1 auto;min-width:0;gap:0;justify-content:flex-start}
+.carriage{width:clamp(94px,13.4vw,202px);max-width:202px;min-width:0;flex:0 1 auto}
+.carriage.word-car{width:clamp(114px,14.6vw,223px);max-width:223px}
+.carriage-label,.carriage.filled .carriage-label{font-size:clamp(24px,3.5vw,49px)}
+.word-car .carriage-label,.word-car.filled .carriage-label{font-size:clamp(14px,2vw,28px)}
+.scene-status{top:72px;bottom:auto;right:19px;max-width:35%}
+.scene.station-parade .train{width:min(100%,1020px)}
+.scene.station-parade .engine{width:22%;flex:0 0 22%;min-width:65px}
+.scene.station-parade .carriages{max-width:78%}
+.scene.station-parade .cargo-wagon{max-width:none}
+.scene.station-parade .cargo-wagon .carriage-label{font-size:clamp(11px,1.5vw,21px)}
+@media(min-width:701px) and (max-width:950px){
+ .scene{height:clamp(435px,calc(100vh - 310px),510px)}
+ .engine{width:35%;min-width:105px}
+ .carriage{width:clamp(70px,10.5vw,130px)}
+ .carriage.word-car{width:clamp(78px,12vw,145px)}
+ .carriage-label,.carriage.filled .carriage-label{font-size:clamp(22px,3.2vw,33px)}
+ .word-car .carriage-label,.word-car.filled .carriage-label{font-size:clamp(12px,1.8vw,20px)}
+}
+@media(max-width:700px){
+ .scene{height:370px;min-height:370px;border-radius:18px}
+ .train-track{bottom:calc(var(--rail-contact) - 6px);padding-inline:5px}
+ .train{width:100%}
+ .engine{width:36%;min-width:76px}
+ .carriage{width:clamp(54px,23vw,108px);max-width:108px}
+ .carriage.word-car{width:clamp(53px,23vw,108px);max-width:108px}
+ .carriage-label,.carriage.filled .carriage-label{font-size:clamp(18px,5.9vw,27px)}
+ .word-car .carriage-label,.word-car.filled .carriage-label{font-size:clamp(9px,2.6vw,15px)}
+ .scene-status{top:54px;bottom:auto;right:10px;max-width:45%;font-size:10px}
+ .scene.station-parade .train{width:100%}
+ .scene.station-parade .engine{width:24%;flex:0 0 24%;min-width:54px}
+ .scene.station-parade .carriages{max-width:76%}
+ .scene.station-parade .cargo-wagon .carriage-label{font-size:clamp(6px,1.9vw,11px)}
+}
+@media(max-width:380px){.scene{height:340px;min-height:340px}}
+@media(prefers-reduced-motion:reduce){.scene-bg{transform:scale(1.035)}}
+
+/* Island Railway: a miniature journey gallery below the loading dock.
+ * Route cards use the exact station panoramas, with a visible rail joining
+ * their positions; the current stop is lit like a clay railway signal. */
+.route-bar{
+ display:block;margin:21px 0 0;padding:17px 20px 20px;
+ border-radius:22px;border:1px solid #dedac5;min-height:0;
+ background:linear-gradient(145deg,#fffdf5,#f4efdb);
+ box-shadow:0 4px 0 #dfd9c6,0 9px 24px #354a3111;
+}
+.route-header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:15px}
+.route-label{width:auto;flex:none;padding:0;border:none;margin:0;display:block}
+.route-label h2{font-size:22px;line-height:1.08;margin:0;color:#28543e;letter-spacing:-.55px}
+.route-label span{font-size:12px;color:#788b74;margin-top:4px}
+.route-progress{width:155px;text-align:right;flex:none}
+.route-progress strong{display:block;font-size:12px;color:#4d7358;margin-bottom:6px}
+.route-progress-track{height:8px;overflow:hidden;border-radius:9px;background:#d8ddc3;box-shadow:inset 0 1px 2px #75845933}
+.route-progress-track i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#7eaa69,#4a8660);transition:width .4s ease}
+.stations{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:13px;
+ padding:0 0 0;position:relative;isolation:isolate;align-items:stretch
+}
+.stations:before{
+ content:"";position:absolute;z-index:-1;top:36%;left:0;right:0;height:17px;
+ border-top:3px solid #7d806d;border-bottom:3px solid #888b70;
+ background:repeating-linear-gradient(90deg,#a17b51 0 12px,#d6c9a3 12px 24px);
+ box-shadow:0 2px 2px #54513c31;border-radius:0;
+}
+.station-stop{
+ display:flex;flex-direction:column;align-items:stretch;gap:0;padding:4px;min-width:0;
+ background:#fffdf3;border:1px solid #e3dec9;border-radius:15px;
+ box-shadow:0 3px 0 #ddd7bd,0 5px 9px #46593b16;overflow:hidden;
+ transition:transform .18s,box-shadow .18s;position:relative;z-index:1
+}
+.station-stop.unlocked{border-color:#becfb2}
+.station-stop.active{border:2px solid #dca447;padding:3px;box-shadow:0 3px 0 #cb9a43,0 0 0 3px #f6d98e75,0 7px 15px #5d622a22;background:#fff8df}
+.station-stop:not(:disabled):hover{transform:translateY(-3px);box-shadow:0 5px 0 #c6cba6,0 9px 15px #445b3b26}
+.stop-image{
+ position:relative;display:block;width:100%;aspect-ratio:1.75;border-radius:10px;
+ background-size:cover;background-position:50% 54%;overflow:hidden;isolation:isolate;
+ box-shadow:inset 0 0 0 1px #0000000d
+}
+.stop-image:after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,#162b2020,transparent 40%,#14291d35);pointer-events:none}
+.station-stop:disabled .stop-image{filter:saturate(.72) brightness(.83)}
+.station-stop .stop-disc{
+ width:28px;height:28px;border:2px solid #fff5dd;border-radius:50%;position:absolute;left:7px;top:7px;
+ z-index:2;font-size:13px;background:linear-gradient(#f9f1d7,#d2cbb3);box-shadow:0 2px 3px #202a1d33;
+}
+.station-stop.unlocked .stop-disc{background:linear-gradient(#cdf0ac,#81b075);color:#28543b}
+.station-stop.active .stop-disc{background:linear-gradient(#ffe6a0,#eeb744);color:#80551f;box-shadow:0 1px 3px #6e4c3d66;transform:none}
+.stop-state{
+ right:6px;bottom:6px;position:absolute;z-index:2;border-radius:20px;padding:4px 7px;
+ background:#233e31da;color:#fffdf0;font-size:10px;font-weight:bold;line-height:1;white-space:nowrap;
+ box-shadow:0 1px 2px #20312533;
+}
+.station-stop.active .stop-state{background:#ffe097;color:#76501d}
+.station-stop.completed .stop-state{background:#3a764e;color:#efffe6}
+.stop-names{display:flex;align-items:center;flex-direction:column;gap:3px;padding:8px 2px 6px;min-width:0}
+.station-stop .stop-name{font-size:clamp(11px,1.18vw,16px);font-weight:800;color:#345d45;line-height:1.15;white-space:normal;text-align:center}
+.station-stop.active .stop-name{color:#94631d}
+.station-stop:disabled .stop-name{color:#6f7967}
+.stop-si{font:600 clamp(10px,.95vw,13px)/1.3 var(--si);color:#71866d;white-space:nowrap;text-overflow:ellipsis;max-width:100%;overflow:hidden}
+@media(max-width:950px) and (min-width:701px){
+ .stations{gap:8px}
+ .route-bar{padding:14px 13px 17px}
+ .stop-state{font-size:9px;padding:3px 5px;bottom:5px;right:5px}
+ .station-stop .stop-disc{width:24px;height:24px;font-size:11px;top:5px;left:5px}
+}
+@media(max-width:700px){
+ .route-bar{padding:13px 11px 15px;margin:15px 0 0;border-radius:17px}
+ .route-header{gap:9px;margin-bottom:12px}
+ .route-label h2{font-size:16px}
+ .route-label span{font-size:9.5px;margin-top:3px;max-width:175px}
+ .route-progress{width:95px}
+ .route-progress strong{font-size:10px;margin-bottom:4px}
+ .route-progress-track{height:6px}
+ .stations{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 7px}
+ .stations:before{display:none}
+ .station-stop{border-radius:12px;padding:3px}
+ .station-stop.active{padding:2px}
+ .stop-image{border-radius:8px;aspect-ratio:1.55}
+ .station-stop .stop-disc{width:21px;height:21px;top:4px;left:4px;font-size:10px;border-width:1px}
+ .stop-state{font-size:8px;padding:3px 5px;bottom:4px;right:4px}
+ .stop-names{padding:6px 1px 5px;gap:2px}
+ .station-stop .stop-name,.station-stop:last-child .stop-name{font-size:10.5px}
+ .stop-si{font-size:9px}
+}
+
+/* Drive wheels: reuse the clay wheel texture at the five exact axle positions.
+ * The original rims and gold linkage remain in front of the rotating spokes.
+ * Rotation is calculated from actual horizontal travel in game.js, so the
+ * smaller wheels roll faster and the spokes slow down when the train brakes. */
+.engine-wheel-layer{
+ --engine-art:url(assets/locomotive.webp);
+ position:absolute;inset:0;pointer-events:none;z-index:3;visibility:hidden;
+ filter:var(--engine-filter,none);
+}
+.engine.rolling .engine-wheel-layer{visibility:visible}
+.engine-wheel{
+ position:absolute;display:block;aspect-ratio:1;border-radius:50%;overflow:hidden;
+ transform:translate(-50%,-50%);
+ width:7.65%;top:87.5%;
+}
+.engine-wheel::before{
+ content:"";position:absolute;inset:0;border-radius:50%;
+ background-image:var(--engine-art);
+ background-size:1304.412% 652.206%;
+ background-position:17.59% 94.27%;
+ background-repeat:no-repeat;
+ transform:rotate(var(--small-wheel-angle,0deg));
+}
+.engine-wheel-front{left:20.05%}
+.engine-wheel-tender-front{left:77.86%}
+.engine-wheel-tender-rear{left:88.95%}
+.engine-wheel-drive-front,.engine-wheel-drive-rear{width:14.25%;top:78.15%}
+.engine-wheel-drive-front{left:36.63%}
+.engine-wheel-drive-rear{left:58.70%;top:78.55%}
+.engine-wheel-drive-front::before,.engine-wheel-drive-rear::before{transform:rotate(var(--drive-wheel-angle,0deg))}
+.engine-linkage{
+ position:absolute;inset:0;background-image:var(--engine-art);
+ background-size:100% 100%;background-repeat:no-repeat;
+ clip-path:polygon(25.423% 75.874%, 25.874% 74.634%, 26.099% 72.379%, 26.832% 71.139%, 28.467% 70.913%, 29.481% 72.266%, 30.045% 73.844%, 35.738% 73.844%, 36.246% 72.492%, 37.373% 71.139%, 38.613% 71.477%, 39.346% 73.281%, 39.459% 75.874%, 41.770% 77.678%, 43.348% 78.467%, 57.215% 78.467%, 57.497% 76.325%, 58.174% 74.859%, 59.414% 74.295%, 60.598% 74.972%, 61.443% 76.663%, 61.781% 79.369%, 61.387% 81.962%, 60.428% 83.653%, 59.132% 83.991%, 58.005% 82.751%, 57.554% 81.398%, 41.995% 81.398%, 39.628% 82.525%, 38.782% 83.878%, 37.317% 84.216%, 36.189% 83.089%, 35.457% 80.834%, 35.231% 78.692%, 30.101% 78.354%, 29.538% 79.594%, 28.410% 80.496%, 27.339% 80.158%, 26.325% 78.692%);
+}
+@media(prefers-reduced-motion:reduce){.engine-wheel-layer{visibility:hidden!important}}

@@ -8,15 +8,16 @@ import {
   EXPLORER_MAP_LANDMARKS,
   CEYLON_TRAIN_STOPS,
   KIDS_SVG_ART,
-  KAHAVANU_ICON_HTML
-} from './abroad_data.js?v=29';
+  KAHAVANU_ICON_HTML,
+  SOV_BUILDER_DECKS
+} from './abroad_data.js?v=55';
 import {
   playGameCatchTone,
   playGameBumpTone,
   playTrainWhistle,
   playDiscoveryChime,
   playSandSuccessChime
-} from './audio.js?v=27';
+} from './audio.js?v=67';
 
 function escapeHtml(str) {
   return String(str)
@@ -327,7 +328,7 @@ export function initRiverRaftGame({ state, rankIconUrl, onWordSolved, onSpeakWor
         spawnSplash(boatX + 40, boatY - 24, '#34d399', 18);
         showRiverFeedback(
           'ok',
-          `<strong>Niyamai! +15 ${KAHAVANU_ICON_HTML} Kahavanu!</strong> You caught <span class="sinhala-text" style="font-size:20px;font-weight:700">${escapeHtml(w.word)}</span> (${escapeHtml(w.phonetic)} — ${escapeHtml(w.meaning)})!`
+          `<strong>Niyamai! +15 ${KAHAVANU_ICON_HTML} Gold Coins!</strong> You caught <span class="sinhala-text" style="font-size:20px;font-weight:700">${escapeHtml(w.word)}</span> (${escapeHtml(w.phonetic)} — ${escapeHtml(w.meaning)})!`
         );
         if (typeof onWordSolved === 'function') onWordSolved(w);
         if (typeof onSpeakWord === 'function') onSpeakWord(w);
@@ -963,7 +964,7 @@ export function renderIslandExpeditionView(state, expSession) {
             <div class="feedback-banner ${expSession.checked ? 'ok' : 'err'}" style="margin-top:14px">
               ${
                 expSession.checked
-                  ? `<strong>🧭 Discovered! ${isAlreadyFound ? '' : `+20 ${KAHAVANU_ICON_HTML} Kahavanu!`}</strong> <span class="sinhala-text" style="font-size:19px;font-weight:700">${escapeHtml(chosenWord)}</span> (${escapeHtml(activeDisc.phonetic)}) = <strong>${escapeHtml(activeDisc.english)}</strong>.<div style="margin-top:6px;font-size:13px">✨ <em>Sri Lanka Field Note:</em> ${escapeHtml(activeDisc.fact)}</div>`
+                  ? `<strong>🧭 Discovered! ${isAlreadyFound ? '' : `+20 ${KAHAVANU_ICON_HTML} Gold Coins!`}</strong> <span class="sinhala-text" style="font-size:19px;font-weight:700">${escapeHtml(chosenWord)}</span> (${escapeHtml(activeDisc.phonetic)}) = <strong>${escapeHtml(activeDisc.english)}</strong>.<div style="margin-top:6px;font-size:13px">✨ <em>Sri Lanka Field Note:</em> ${escapeHtml(activeDisc.fact)}</div>`
                   : `<strong>Not quite!</strong> Listen to <em>${escapeHtml(activeDisc.phonetic)}</em> and assemble <span class="sinhala-text" style="font-size:18px;font-weight:700">${escapeHtml(activeDisc.word)}</span>.`
               }
             </div>
@@ -1089,7 +1090,7 @@ export function renderCeylonTrainView(state, trainSession) {
           <div class="feedback-banner ${trainSession.checked ? 'ok' : 'err'}" style="margin-top:14px">
             ${
               trainSession.checked
-                ? `<strong>🚂 All Aboard! ${isSolved ? '' : `+20 ${KAHAVANU_ICON_HTML} Kahavanu!`}</strong> <span class="sinhala-text" style="font-size:20px;font-weight:700">${escapeHtml(stop.word)}</span> (${escapeHtml(stop.phonetic)}) means <strong>${escapeHtml(stop.english)}</strong>!<div style="margin-top:6px;font-size:13px">🗺️ <em>Sri Lanka Note:</em> ${escapeHtml(stop.fact)}</div>`
+                ? `<strong>🚂 All Aboard! ${isSolved ? '' : `+20 ${KAHAVANU_ICON_HTML} Gold Coins!`}</strong> <span class="sinhala-text" style="font-size:20px;font-weight:700">${escapeHtml(stop.word)}</span> (${escapeHtml(stop.phonetic)}) means <strong>${escapeHtml(stop.english)}</strong>!<div style="margin-top:6px;font-size:13px">🗺️ <em>Sri Lanka Note:</em> ${escapeHtml(stop.fact)}</div>`
                 : `<strong>Almost!</strong> Listen to <em>${escapeHtml(stop.phonetic)}</em> and build <span class="sinhala-text" style="font-size:18px;font-weight:700">${escapeHtml(stop.word)}</span>.`
             }
           </div>
@@ -1334,6 +1335,407 @@ export function initCeylonTrainCanvas(scenery = 'bridge', boostSpeed = false) {
   return () => {
     if (rafId) cancelAnimationFrame(rafId);
     rafId = null;
+  };
+}
+
+// ==================== ALL-AGES INTERACTIVE SOV SENTENCE BUILDER ====================
+
+function shuffleTokens(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function renderSovSentenceBuilderView(state, sovSession, activeTier) {
+  const tier = SOV_BUILDER_DECKS[activeTier] ? activeTier : '5-10';
+  const deck = SOV_BUILDER_DECKS[tier];
+  const idx = (sovSession.indexByTier[tier] || 0) % deck.length;
+  const item = deck[idx];
+  const solvedIds = state.sovSolvedIds || [];
+  const tierSolvedCount = deck.filter((d) => solvedIds.includes(d.id)).length;
+  const isSolved = solvedIds.includes(item.id);
+
+  // Build stable shuffled word bank per sentence
+  if (sovSession.bankForId !== item.id) {
+    const allTokens = [
+      ...item.tokens.map((t, i) => ({ ...t, tokenKey: `t${i}`, isTarget: true })),
+      ...(item.distractors || []).map((t, i) => ({ ...t, tokenKey: `d${i}`, isTarget: false }))
+    ];
+    sovSession.bank = shuffleTokens(allTokens);
+    sovSession.bankForId = item.id;
+    sovSession.slots = [null, null, null];
+    sovSession.checked = null;
+    sovSession.feedbackType = null;
+  }
+
+  const slots = sovSession.slots; // [bankIdx | null, bankIdx | null, bankIdx | null]
+  const usedSet = new Set(slots.filter((v) => v !== null));
+  const allFilled = slots.every((v) => v !== null);
+  const demoSov = sovSession.demoMode === 'sov';
+  const showGuide = sovSession.showGuide !== false;
+  const showHints =
+    typeof sovSession.roleHints === 'boolean' ? sovSession.roleHints : tier === '5-10';
+
+  const slotMeta = [
+    { idx: 0, role: 'S', label: '1. Subject (S)', sub: 'Who does it?', cls: 'role-s' },
+    { idx: 1, role: 'O', label: '2. Object (O)', sub: 'What / Who?', cls: 'role-o' },
+    { idx: 2, role: 'V', label: '3. Verb (V)', sub: 'Action LAST!', cls: 'role-v' }
+  ];
+
+  const tierTitle =
+    tier === '5-10'
+      ? 'Ages 5–10 • Simple Everyday Sentences'
+      : tier === '11-16'
+      ? 'Ages 11–16 • Island Exploration Sentences'
+      : 'Ages 17+ • Cultural & Fluent Expressions';
+
+  return `
+    <div class="sov-builder-wrap">
+      <!-- 1. Interactive Visual SVO -> SOV Explainer -->
+      <section class="sov-explainer-card ${showGuide ? '' : 'is-collapsed'}" aria-label="Learn Sinhala SOV sentence pattern">
+        <div class="sov-explainer-head">
+          <div>
+            <div class="sov-kicker">🧠 Grammar Secret • English SVO vs. Sinhala SOV</div>
+            <h3>Why Sinhala Puts the Action Word Last!</h3>
+          </div>
+          <button class="ghost-btn-sm" data-sov-toggle-guide="1" type="button">
+            ${showGuide ? 'Hide Guide ▲' : 'Show SOV Guide ▼'}
+          </button>
+        </div>
+
+        ${
+          showGuide
+            ? `
+          <p class="sov-explainer-desc">
+            In <strong>English (SVO)</strong>, the action sits in the middle: <em>"I <strong>eat</strong> mango."</em>
+            In <strong>Sinhala (SOV)</strong>, the action <strong>always moves to the very end</strong>: <em>"I mango <strong>eat</strong>"</em> (<span class="sinhala-text">මම අඹ කනවා</span>)!
+          </p>
+
+          <div class="sov-flip-stage ${demoSov ? 'mode-sov' : 'mode-svo'}">
+            <div class="sov-flip-toolbar">
+              <span class="sov-mode-pill ${!demoSov ? 'active' : ''}">🇬🇧 English: S → V → O</span>
+              <button class="btn btn-warm btn-compact" data-sov-flip-demo="1" type="button">
+                ⇄ ${demoSov ? 'Flip Back to English SVO' : 'Flip to Sinhala SOV!'}
+              </button>
+              <span class="sov-mode-pill ${demoSov ? 'active' : ''}">🇱🇰 Sinhala: S → O → V</span>
+            </div>
+
+            <div class="sov-demo-track" aria-live="polite">
+              <div class="sov-demo-block role-s" style="order:1">
+                <span class="sov-role-tag">Subject (S)</span>
+                <strong class="sinhala-text">${demoSov ? 'මම' : 'I'}</strong>
+                <small>${demoSov ? 'Ma-ma • I' : 'Who does it'}</small>
+              </div>
+              <span class="sov-demo-arrow" style="order:2" aria-hidden="true">→</span>
+              <div class="sov-demo-block role-v" style="order:${demoSov ? 5 : 3}">
+                <span class="sov-role-tag">Verb (V)</span>
+                <strong class="sinhala-text">${demoSov ? 'කනවා' : 'eat'}</strong>
+                <small>${demoSov ? 'ka-na-wā • Action LAST!' : 'Action in middle'}</small>
+              </div>
+              <span class="sov-demo-arrow" style="order:4" aria-hidden="true">→</span>
+              <div class="sov-demo-block role-o" style="order:${demoSov ? 3 : 5}">
+                <span class="sov-role-tag">Object (O)</span>
+                <strong class="sinhala-text">${demoSov ? 'අඹ' : 'mango'}</strong>
+                <small>${demoSov ? 'am-ba • Object moves middle!' : 'Object at end'}</small>
+              </div>
+            </div>
+
+            <div class="sov-demo-foot">
+              <span>${
+                demoSov
+                  ? '🇱🇰 <strong>Sinhala SOV:</strong> <span class="sinhala-text">මම අඹ කනවා</span> (Literally: <em>"I mango eat"</em>)'
+                  : '🇬🇧 <strong>English SVO:</strong> <em>"I eat mango"</em> — tap <strong>Flip to Sinhala SOV!</strong> to watch Object &amp; Verb swap!'
+              }</span>
+              <button
+                class="action-chip"
+                data-speak-glyph="මම අඹ කනවා"
+                data-speak-phonetic="Ma-ma am-ba ka-na-wā"
+                type="button"
+              >
+                🔊 Hear Example
+              </button>
+            </div>
+          </div>
+        `
+            : ''
+        }
+      </section>
+
+      <!-- 2. Interactive One-at-a-Time Sentence Workshop -->
+      <section class="sov-workshop-card" aria-label="Build the Sinhala sentence">
+        <div class="sov-workshop-top">
+          <div>
+            <span class="unit-level">${escapeHtml(tierTitle)}</span>
+            <div class="sov-progress-dots" role="tablist" aria-label="Select sentence">
+              ${deck
+                .map((d, i) => {
+                  const done = solvedIds.includes(d.id);
+                  const active = i === idx;
+                  return `
+                    <button
+                      class="sov-dot-btn ${active ? 'active' : ''} ${done ? 'done' : ''}"
+                      data-sov-jump="${i}"
+                      type="button"
+                      title="Sentence ${i + 1}: ${escapeHtml(d.english)}"
+                    >
+                      ${done ? '✓' : i + 1}
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+
+          <div class="sov-top-controls">
+            <span class="sov-score-pill">${tierSolvedCount}/${deck.length} Built</span>
+            <button
+              class="ghost-btn-sm ${showHints ? 'sand-toggle-on' : ''}"
+              data-sov-toggle-hints="1"
+              type="button"
+            >
+              ${showHints ? '🎨 Color Hints: On' : '🎨 Color Hints: Off'}
+            </button>
+          </div>
+        </div>
+
+        <!-- English Sentence Prompt -->
+        <div class="sov-prompt-banner">
+          <div class="sov-scene-badge" aria-hidden="true">${item.scene}</div>
+          <div class="sov-prompt-copy">
+            <div class="sov-prompt-kicker">Build this sentence in Sinhala (S → O → V):</div>
+            <div class="sov-prompt-english">“${escapeHtml(item.english)}”</div>
+            ${
+              showHints
+                ? `
+              <div class="sov-svo-breakdown">
+                <span class="sov-chip role-s">S: ${escapeHtml(item.enSVO.s)}</span>
+                <span class="sov-chip role-v">V: ${escapeHtml(item.enSVO.v)}</span>
+                <span class="sov-chip role-o">O: ${escapeHtml(item.enSVO.o)}</span>
+                <span class="sov-arrow-note">→ Rearrange to <strong>S + O + V</strong>!</span>
+              </div>
+            `
+                : ''
+            }
+          </div>
+          <button
+            class="action-chip"
+            data-speak-glyph="${escapeHtml(item.sinhalaFull)}"
+            data-speak-phonetic="${escapeHtml(item.phoneticFull)}"
+            type="button"
+            title="Listen to the Sinhala sentence"
+          >
+            🔊 Hear Hint
+          </button>
+        </div>
+
+        <!-- 3 Color-Coded SOV Drop Slots -->
+        <div class="sov-slots-rail" aria-label="Sinhala S-O-V sentence slots">
+          ${slotMeta
+            .map((meta, sIdx) => {
+              const bankIdx = slots[sIdx];
+              const tok = bankIdx !== null ? sovSession.bank[bankIdx] : null;
+              const isCorrectSlot =
+                sovSession.checked === true ||
+                (sovSession.checked === false && tok && tok.role === meta.role && tok.isTarget);
+              const isWrongSlot = sovSession.checked === false && tok && !isCorrectSlot;
+              return `
+                <div
+                  class="sov-drop-slot ${meta.cls} ${tok ? 'filled' : 'empty'} ${isCorrectSlot && sovSession.checked !== null ? 'slot-ok' : ''} ${isWrongSlot ? 'slot-err' : ''}"
+                  data-sov-slot="${sIdx}"
+                >
+                  <div class="sov-slot-head">
+                    <strong>${meta.label}</strong>
+                    <span>${meta.sub}</span>
+                  </div>
+                  ${
+                    tok
+                      ? `
+                    <button
+                      class="sov-placed-card ${showHints ? `hint-${tok.role.toLowerCase()}` : ''}"
+                      data-sov-remove-slot="${sIdx}"
+                      draggable="true"
+                      data-sov-drag-from-slot="${sIdx}"
+                      type="button"
+                      title="Tap to remove or drag to another slot"
+                    >
+                      <span class="sov-tok-emoji">${tok.emoji}</span>
+                      <span class="sov-tok-si sinhala-text">${escapeHtml(tok.si)}</span>
+                      <span class="sov-tok-ph">${escapeHtml(tok.ph)}</span>
+                      <span class="sov-tok-en">${escapeHtml(tok.en)}</span>
+                    </button>
+                  `
+                      : `<div class="sov-slot-placeholder">Tap or drag word here</div>`
+                  }
+                </div>
+                ${sIdx < 2 ? '<div class="sov-rail-arrow" aria-hidden="true">→</div>' : ''}
+              `;
+            })
+            .join('')}
+        </div>
+
+        <!-- Shuffled Interactive Word Bank -->
+        <div class="sov-bank-section">
+          <div class="sov-bank-caption">Tap a word block (or drag it into a slot above):</div>
+          <div class="sov-word-bank">
+            ${sovSession.bank
+              .map((tok, bIdx) => {
+                const used = usedSet.has(bIdx);
+                return `
+                  <button
+                    class="sov-bank-tile ${used ? 'used' : ''} ${showHints ? `hint-${tok.role.toLowerCase()}` : ''}"
+                    data-sov-pick-bank="${bIdx}"
+                    draggable="${used ? 'false' : 'true'}"
+                    data-sov-drag-bank="${bIdx}"
+                    ${used ? 'disabled' : ''}
+                    type="button"
+                  >
+                    <span class="sov-tile-top">
+                      <span class="sov-tok-emoji">${tok.emoji}</span>
+                      ${showHints ? `<span class="sov-mini-role role-${tok.role.toLowerCase()}">${tok.role}</span>` : ''}
+                    </span>
+                    <span class="sov-tok-si sinhala-text">${escapeHtml(tok.si)}</span>
+                    <span class="sov-tok-ph">${escapeHtml(tok.ph)}</span>
+                    <span class="sov-tok-en">${escapeHtml(tok.en)}</span>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="sov-actions-row">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline" data-sov-clear="1" type="button">↩️ Clear</button>
+            ${
+              slots[1] !== null && slots[2] !== null && sovSession.checked !== true
+                ? `<button class="btn btn-outline" data-sov-swap-ov="1" type="button">⇄ Swap O &amp; V</button>`
+                : ''
+            }
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button
+              class="btn btn-warm"
+              data-sov-check="1"
+              ${!allFilled ? 'disabled' : ''}
+              type="button"
+            >
+              ${isSolved ? '✨ Check Again' : `✨ Check Sentence (+15 ${KAHAVANU_ICON_HTML})`}
+            </button>
+            <button class="btn btn-primary" data-sov-next="1" type="button">
+              Next Sentence →
+            </button>
+          </div>
+        </div>
+
+        <!-- Smart SOV Feedback -->
+        ${
+          sovSession.checked !== null
+            ? `
+          <div class="feedback-banner ${sovSession.checked ? 'ok' : 'err'}" style="margin-top:14px">
+            ${
+              sovSession.checked
+                ? `
+              <div class="sov-win-banner">
+                <div>
+                  <strong>🎉 Niyamai! ${isSolved && !sovSession.justEarned ? 'Sentence Mastered!' : `+15 ${KAHAVANU_ICON_HTML} Gold Coins!`}</strong>
+                  <div class="sov-win-sentence">
+                    <span class="sinhala-text">${escapeHtml(item.sinhalaFull)}</span>
+                    <span>(${escapeHtml(item.phoneticFull)})</span>
+                  </div>
+                  <div class="sov-win-compare">
+                    <span>🇬🇧 SVO: <em>${escapeHtml(item.english)}</em></span>
+                    <span>•</span>
+                    <span>🇱🇰 SOV: <em>${escapeHtml(item.enSVO.s)} + ${escapeHtml(item.enSVO.o)} + <strong>${escapeHtml(item.enSVO.v)}</strong></em></span>
+                  </div>
+                  <div class="sov-win-tip">💡 ${escapeHtml(item.tip)}</div>
+                </div>
+                <button
+                  class="action-chip"
+                  data-speak-glyph="${escapeHtml(item.sinhalaFull)}"
+                  data-speak-phonetic="${escapeHtml(item.phoneticFull)}"
+                  type="button"
+                >
+                  🔊 Hear It
+                </button>
+              </div>
+            `
+                : sovSession.feedbackType === 'svo-order'
+                ? `
+              <strong>Almost! That’s English SVO order!</strong> You picked the right words, but put the verb in the middle. In Sinhala, move the action word (<span class="sinhala-text" style="font-weight:700">${escapeHtml(item.tokens[2].si)}</span>) to <strong>Slot 3 (Verb)</strong>! Tap <em>⇄ Swap O &amp; V</em> and try again!
+            `
+                : `
+              <strong>Not quite yet!</strong> Check the highlighted slot(s) above — remember: <strong>Slot 1 = Who (S)</strong>, <strong>Slot 2 = What (O)</strong>, <strong>Slot 3 = Action Verb (V)</strong>. 💡 <em>${escapeHtml(item.tip)}</em>
+            `
+            }
+          </div>
+        `
+            : ''
+        }
+      </section>
+    </div>
+  `;
+}
+
+export function initSovSentenceBuilderDnD({ onDropBankToSlot, onSwapSlots }) {
+  const wrap = document.querySelector('.sov-builder-wrap');
+  if (!wrap) return () => {};
+
+  let dragPayload = null;
+
+  const onDragStart = (e) => {
+    const bankEl = e.target.closest('[data-sov-drag-bank]');
+    const slotEl = e.target.closest('[data-sov-drag-from-slot]');
+    if (bankEl) {
+      dragPayload = { type: 'bank', index: Number(bankEl.dataset.sovDragBank) };
+      e.dataTransfer?.setData('text/plain', `bank:${dragPayload.index}`);
+    } else if (slotEl) {
+      dragPayload = { type: 'slot', index: Number(slotEl.dataset.sovDragFromSlot) };
+      e.dataTransfer?.setData('text/plain', `slot:${dragPayload.index}`);
+    }
+  };
+
+  const onDragOver = (e) => {
+    const slot = e.target.closest('[data-sov-slot]');
+    if (!slot) return;
+    e.preventDefault();
+    slot.classList.add('drag-over');
+  };
+
+  const onDragLeave = (e) => {
+    const slot = e.target.closest('[data-sov-slot]');
+    if (slot) slot.classList.remove('drag-over');
+  };
+
+  const onDrop = (e) => {
+    const slot = e.target.closest('[data-sov-slot]');
+    if (!slot) return;
+    e.preventDefault();
+    slot.classList.remove('drag-over');
+    const targetSlot = Number(slot.dataset.sovSlot);
+    if (!dragPayload) return;
+    const p = dragPayload;
+    dragPayload = null;
+    if (p.type === 'bank') {
+      onDropBankToSlot(p.index, targetSlot);
+    } else if (p.type === 'slot' && p.index !== targetSlot) {
+      onSwapSlots(p.index, targetSlot);
+    }
+  };
+
+  wrap.addEventListener('dragstart', onDragStart);
+  wrap.addEventListener('dragover', onDragOver);
+  wrap.addEventListener('dragleave', onDragLeave);
+  wrap.addEventListener('drop', onDrop);
+
+  return () => {
+    wrap.removeEventListener('dragstart', onDragStart);
+    wrap.removeEventListener('dragover', onDragOver);
+    wrap.removeEventListener('dragleave', onDragLeave);
+    wrap.removeEventListener('drop', onDrop);
   };
 }
 
