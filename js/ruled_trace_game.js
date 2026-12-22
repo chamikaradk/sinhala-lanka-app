@@ -179,22 +179,44 @@ export function renderRuledTraceGameShell(state, activeTier) {
 export function initRuledTraceGame({ state, onLetterMastered, onSelectIndex }) {
   const canvas = document.getElementById('rtrace-canvas');
   if (!canvas) return () => {};
+  const isPhone = window.innerWidth <= 600;
+  const isTablet = !isPhone && window.innerWidth <= 1024;
+  const isTouchDevice =
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    navigator.maxTouchPoints > 0 ||
+    window.innerWidth <= 1024;
+
+  // Phone: vertically elongated rectangle; Tablet: square; Desktop: wide ruled sheet
+  canvas.width = isPhone ? 440 : isTablet ? 640 : 760;
+  canvas.height = isPhone ? 600 : isTablet ? 640 : 430;
   const ctx = canvas.getContext('2d');
 
   const W = canvas.width;
   const H = canvas.height;
+  const marginX = isPhone ? 38 : isTablet ? 52 : 64;
 
   const idx = (state.ruledTraceIndex || 0) % RULED_TRACE_LETTERS.length;
   const letterObj = RULED_TRACE_LETTERS[idx];
   const rawStrokes = letterObj.buildStrokes();
 
-  // Map unit coordinates (x centered at 0, y in [0..8]) onto canvas
-  const padTop = 36;
-  const padBottom = 36;
+  // Compute letter horizontal extent in unit coordinates so we maximize letter size cleanly on every screen
+  let minUX = Infinity, maxUX = -Infinity;
+  rawStrokes.forEach((st) => {
+    st.forEach(([ux]) => {
+      if (ux < minUX) minUX = ux;
+      if (ux > maxUX) maxUX = ux;
+    });
+  });
+  const spanUX = Math.max(2.6, maxUX - minUX);
+  const midUX = (minUX + maxUX) / 2;
+
+  const padTop = isPhone ? 24 : isTablet ? 28 : 34;
+  const padBottom = isPhone ? 24 : isTablet ? 28 : 34;
   const usableH = H - padTop - padBottom;
-  const unitPx = usableH / 8;
-  const originX = W * 0.53;
-  const originY = padTop;
+  const usableW = W - marginX - (isPhone ? 28 : 44);
+  const unitPx = Math.min(usableH / 8, usableW / (spanUX + 0.55));
+  const originY = (H - unitPx * 8) / 2;
+  const originX = marginX + (W - marginX - 16) / 2 - midUX * unitPx;
 
   const toCanvas = (ux, uy) => [originX + ux * unitPx, originY + uy * unitPx];
   const strokesPx = rawStrokes.map((st) => st.map(([ux, uy]) => toCanvas(ux, uy)));
@@ -328,7 +350,6 @@ export function initRuledTraceGame({ state, onLetterMastered, onSelectIndex }) {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    const marginX = 64;
     ctx.strokeStyle = 'rgba(220, 68, 68, 0.35)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -339,7 +360,7 @@ export function initRuledTraceGame({ state, onLetterMastered, onSelectIndex }) {
     const y3 = originY + 3 * unitPx;
     const y4 = originY + 6 * unitPx;
     ctx.fillStyle = 'rgba(37, 99, 235, 0.035)';
-    ctx.fillRect(marginX + 1, y3, W - marginX - 18, y4 - y3);
+    ctx.fillRect(marginX + 1, y3, W - marginX - 14, y4 - y3);
 
     const lines = [
       { u: 0, label: '1', main: true, color: '#dc2626' },
@@ -400,22 +421,26 @@ export function initRuledTraceGame({ state, onLetterMastered, onSelectIndex }) {
     ctx.restore();
   }
 
-  function drawDirectionalArrow(pts, idxOnPath, color) {
+  function drawDirectionalArrow(pts, idxOnPath, color, customSize = null) {
     if (idxOnPath < 2 || idxOnPath >= pts.length - 1) return;
     const pPrev = pts[idxOnPath - 2];
     const pCurr = pts[idxOnPath];
     const angle = Math.atan2(pCurr[1] - pPrev[1], pCurr[0] - pPrev[0]);
-    const size = 9;
+    const size = customSize || (isTouchDevice ? 13.5 : 10);
     ctx.save();
     ctx.translate(pCurr[0], pCurr[1]);
     ctx.rotate(angle);
-    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(size, 0);
-    ctx.lineTo(-size * 0.7, -size * 0.58);
-    ctx.lineTo(-size * 0.4, 0);
-    ctx.lineTo(-size * 0.7, size * 0.58);
+    ctx.lineTo(-size * 0.72, -size * 0.62);
+    ctx.lineTo(-size * 0.38, 0);
+    ctx.lineTo(-size * 0.72, size * 0.62);
     ctx.closePath();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.fillStyle = color;
     ctx.fill();
     ctx.restore();
   }
@@ -552,16 +577,30 @@ export function initRuledTraceGame({ state, onLetterMastered, onSelectIndex }) {
         const curSt = strokesPx[activeStrokeIdx];
         const targetIdx = Math.min(curSt.length - 1, highestIdx);
         const [tx, ty] = curSt[targetIdx];
-        const pulseR = 14 + Math.sin(pulsePhase) * 4;
+
+        // Highlight upcoming curve ribbon ahead of finger so direction stays clearly visible on touch devices
+        const aheadEnd = Math.min(curSt.length - 1, targetIdx + (isTouchDevice ? 34 : 18));
+        if (aheadEnd > targetIdx + 2) {
+          const seg = curSt.slice(targetIdx, aheadEnd + 1);
+          strokePolyline(seg, seg.length, '#10b981', isTouchDevice ? 11 : 8, 0.34, false);
+          strokePolyline(seg, seg.length, '#f59e0b', 2.4, 0.75, false);
+        }
+
+        const pulseR = (isTouchDevice ? 22 : 14) + Math.sin(pulsePhase) * 4.5;
 
         ctx.save();
         ctx.beginPath();
         ctx.arc(tx, ty, pulseR, 0, Math.PI * 2);
         ctx.fillStyle = offTrackHintTimer > 0 ? 'rgba(239, 68, 68, 0.28)' : 'rgba(16, 185, 129, 0.28)';
         ctx.fill();
+        if (isTouchDevice) {
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = offTrackHintTimer > 0 ? 'rgba(239, 68, 68, 0.85)' : 'rgba(5, 150, 105, 0.85)';
+          ctx.stroke();
+        }
 
         ctx.beginPath();
-        ctx.arc(tx, ty, 7.5, 0, Math.PI * 2);
+        ctx.arc(tx, ty, isTouchDevice ? 8.5 : 7.5, 0, Math.PI * 2);
         ctx.fillStyle = offTrackHintTimer > 0 ? '#ef4444' : '#059669';
         ctx.fill();
         ctx.lineWidth = 2;
@@ -569,8 +608,11 @@ export function initRuledTraceGame({ state, onLetterMastered, onSelectIndex }) {
         ctx.stroke();
         ctx.restore();
 
-        const arrowIdx = Math.min(curSt.length - 1, targetIdx + 6);
-        if (arrowIdx > targetIdx + 2) drawDirectionalArrow(curSt, arrowIdx, '#059669');
+        // Draw 2 high-contrast directional arrows ahead so one always stays visible past a fingertip
+        const arrow1 = Math.min(curSt.length - 1, targetIdx + (isTouchDevice ? 10 : 6));
+        if (arrow1 > targetIdx + 2) drawDirectionalArrow(curSt, arrow1, '#059669');
+        const arrow2 = Math.min(curSt.length - 1, targetIdx + (isTouchDevice ? 24 : 15));
+        if (arrow2 > arrow1 + 5) drawDirectionalArrow(curSt, arrow2, '#047857');
 
         if (offTrackHintTimer > 0) {
           offTrackHintTimer--;

@@ -42,7 +42,7 @@ import {
   renderRuledTraceGameShell,
   initRuledTraceGame,
   RULED_TRACE_LETTERS
-} from './ruled_trace_game.js?v=12';
+} from './ruled_trace_game.js?v=13';
 import {
   speakSinhala,
   findSinhalaVoice,
@@ -1136,6 +1136,14 @@ function initSandTrayCanvas() {
 
   const canvas = document.getElementById('sand-tray-canvas');
   if (!canvas) return;
+  const isPhone = window.innerWidth <= 600;
+  const isTouchDevice =
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    navigator.maxTouchPoints > 0 ||
+    window.innerWidth <= 1024;
+  // Vertically elongated rectangle on phones so the Sinhala letter can be huge & easy to trace
+  canvas.width = isPhone ? 440 : 560;
+  canvas.height = isPhone ? 600 : 504;
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
   const H = canvas.height;
@@ -1273,7 +1281,19 @@ function initSandTrayCanvas() {
       baseCtx.save();
       baseCtx.imageSmoothingEnabled = true;
       baseCtx.imageSmoothingQuality = 'high';
-      baseCtx.drawImage(sandPhoto, 0, 0, W, H);
+      const imgW = sandPhoto.naturalWidth;
+      const imgH = sandPhoto.naturalHeight;
+      const imgRatio = imgW / imgH;
+      const canRatio = W / H;
+      let sx = 0, sy = 0, sw = imgW, sh = imgH;
+      if (imgRatio > canRatio) {
+        sw = imgH * canRatio;
+        sx = (imgW - sw) / 2;
+      } else {
+        sh = imgW / canRatio;
+        sy = (imgH - sh) / 2;
+      }
+      baseCtx.drawImage(sandPhoto, sx, sy, sw, sh, 0, 0, W, H);
       baseCtx.restore();
       drawRecessedTrayRim();
       return;
@@ -1389,8 +1409,10 @@ function initSandTrayCanvas() {
     });
     const spanX = Math.max(1, maxX - minX);
     const spanY = Math.max(1, maxY - minY);
-    const targetSpan = Math.min(W, H) * 0.64;
-    const scale = targetSpan / Math.max(spanX, spanY);
+    // Maximize letter size inside the board (extra large on portrait phones!)
+    const maxWFrac = isPhone ? 0.84 : 0.72;
+    const maxHFrac = isPhone ? 0.80 : 0.72;
+    const scale = Math.min((W * maxWFrac) / spanX, (H * maxHFrac) / spanY);
     const midX = (minX + maxX) / 2;
     const midY = (minY + maxY) / 2;
     const mapPt = (ux, uy) => [W / 2 + (ux - midX) * scale, H / 2 + (uy - midY) * scale];
@@ -1444,22 +1466,26 @@ function initSandTrayCanvas() {
     ctx.restore();
   }
 
-  function drawSandArrow(pts, idxOnPath, color) {
+  function drawSandArrow(pts, idxOnPath, color, customSize = null) {
     if (idxOnPath < 2 || idxOnPath >= pts.length - 1) return;
     const pPrev = pts[idxOnPath - 2];
     const pCurr = pts[idxOnPath];
     const angle = Math.atan2(pCurr[1] - pPrev[1], pCurr[0] - pPrev[0]);
-    const size = 9;
+    const size = customSize || (isTouchDevice ? 13.5 : 10);
     ctx.save();
     ctx.translate(pCurr[0], pCurr[1]);
     ctx.rotate(angle);
-    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(size, 0);
-    ctx.lineTo(-size * 0.7, -size * 0.58);
-    ctx.lineTo(-size * 0.4, 0);
-    ctx.lineTo(-size * 0.7, size * 0.58);
+    ctx.lineTo(-size * 0.72, -size * 0.62);
+    ctx.lineTo(-size * 0.38, 0);
+    ctx.lineTo(-size * 0.72, size * 0.62);
     ctx.closePath();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.fillStyle = color;
     ctx.fill();
     ctx.restore();
   }
@@ -1688,14 +1714,28 @@ function initSandTrayCanvas() {
         const curSt = sandStrokesPx[sandActiveStrokeIdx];
         const tIdx = Math.min(curSt.length - 1, sandHighestIdx);
         const [tx, ty] = curSt[tIdx];
-        const pulseR = 15 + Math.sin(sandPulsePhase) * 4;
+
+        // Highlight upcoming curve ribbon ahead of finger so direction stays clearly visible on touch devices
+        const aheadEnd = Math.min(curSt.length - 1, tIdx + (isTouchDevice ? 34 : 18));
+        if (aheadEnd > tIdx + 2) {
+          const seg = curSt.slice(tIdx, aheadEnd + 1);
+          strokeSandGuidePolyline(seg, seg.length, '#f97316', isTouchDevice ? 11 : 8, 0.36, false);
+          strokeSandGuidePolyline(seg, seg.length, '#fde047', 2.4, 0.75, false);
+        }
+
+        const pulseR = (isTouchDevice ? 22 : 15) + Math.sin(sandPulsePhase) * 4.5;
         ctx.save();
         ctx.beginPath();
         ctx.arc(tx, ty, pulseR, 0, Math.PI * 2);
         ctx.fillStyle = sandOffTrackTimer > 0 ? 'rgba(239, 68, 68, 0.36)' : 'rgba(249, 115, 22, 0.36)';
         ctx.fill();
+        if (isTouchDevice) {
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = sandOffTrackTimer > 0 ? 'rgba(239, 68, 68, 0.85)' : 'rgba(234, 88, 12, 0.85)';
+          ctx.stroke();
+        }
         ctx.beginPath();
-        ctx.arc(tx, ty, 7.5, 0, Math.PI * 2);
+        ctx.arc(tx, ty, isTouchDevice ? 8.5 : 7.5, 0, Math.PI * 2);
         ctx.fillStyle = sandOffTrackTimer > 0 ? '#ef4444' : '#ea580c';
         ctx.fill();
         ctx.lineWidth = 2;
@@ -1703,8 +1743,11 @@ function initSandTrayCanvas() {
         ctx.stroke();
         ctx.restore();
 
-        const arrIdx = Math.min(curSt.length - 1, tIdx + 6);
-        if (arrIdx > tIdx + 2) drawSandArrow(curSt, arrIdx, '#ea580c');
+        // Draw 2 high-contrast arrows ahead: near tip + extended ahead so one always peeks out past a fingertip
+        const arr1 = Math.min(curSt.length - 1, tIdx + (isTouchDevice ? 10 : 6));
+        if (arr1 > tIdx + 2) drawSandArrow(curSt, arr1, '#ea580c');
+        const arr2 = Math.min(curSt.length - 1, tIdx + (isTouchDevice ? 24 : 15));
+        if (arr2 > arr1 + 5) drawSandArrow(curSt, arr2, '#c2410c');
         if (sandOffTrackTimer > 0) sandOffTrackTimer--;
       } else if (sandMode === 'complete' && sandVictoryCrabs.length > 0) {
         // Multiple vibrant 3D crabs crawl in from the sides, munch sand beside the carved letter, and panic-sprint off-screen if clicked!
