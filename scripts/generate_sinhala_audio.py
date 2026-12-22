@@ -148,24 +148,31 @@ def collect_spoken_sinhala() -> list:
                 if pk and contains_sinhala(pk):
                     seen.setdefault(pk, pk)
 
-    # Order so core greetings, sentences, phrases, and words generate FIRST
-    # (and single letters / 168 Script Lab consonant+pillam syllables generate last)
+    # Order so core greetings, ALL individual alphabet letters, then phrases/words generate FIRST
+    # (and the 168 Script Lab consonant+pillam syllables generate last)
     priority_first = [
         "ආයුබෝවන්",
         "බොහොම ස්තූතියි",
         "මම අඹ කනවා",
         "මට සිංහල ටිකක් පුළුවන්",
     ]
-    pillam_set = {normalize_key(f"{c}{s}") for c in CONSONANTS_BASE for s in PILLAM_SIGNS}
+    base_letters = set(
+        ["අ", "ආ", "ඇ", "ඈ", "ඉ", "ඊ", "උ", "ඌ", "එ", "ඒ", "ඔ", "ඕ"]
+        + CONSONANTS_BASE
+        + ["ජ", "ට", "ඩ", "ණ", "ළ", "ච", "ෆ", "ං"]
+    )
+    pillam_set = {normalize_key(f"{c}{s}") for c in CONSONANTS_BASE for s in PILLAM_SIGNS} - base_letters
 
     def sort_key(text: str):
         if text in priority_first:
             return (0, priority_first.index(text), text)
+        if text in base_letters:
+            return (1, 0, text)
         if text not in pillam_set and len(text) > 2:
-            return (1, -len(text.split()), text)
+            return (2, -len(text.split()), text)
         if text not in pillam_set:
-            return (2, len(text), text)
-        return (3, len(text), text)
+            return (3, len(text), text)
+        return (4, len(text), text)
 
     return sorted(seen.keys(), key=sort_key)
 
@@ -186,7 +193,7 @@ def detect_mp3_encoder() -> str:
 
 
 def clean_gemini_pcm16(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
-    """Trim trailing neural vocoder static/hiss and detached noise bursts, adding smooth cosine fades."""
+    """Detect & strip Gemini TTS's ~170-220ms full-scale trailing static blast + add smooth cosine fades."""
     even_len = len(pcm_bytes) & ~1
     if even_len < 64:
         return pcm_bytes[:even_len]
@@ -203,78 +210,82 @@ def clean_gemini_pcm16(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
     frame_size = max(64, int(round(sample_rate * 0.01)))
     num_frames = (n + frame_size - 1) // frame_size
     rms = [0.0] * num_frames
+    peak = [0.0] * num_frames
     zcr = [0.0] * num_frames
-    max_rms = 0.0
 
     for f in range(num_frames):
         start = f * frame_size
         end = min(n, start + frame_size)
         flen = max(1, end - start)
         sum_sq = 0.0
+        pk = 0.0
         crossings = 0
         prev = samples[start]
         for i in range(start, end):
             s = samples[i]
+            ab = -s if s < 0.0 else s
+            if ab > pk:
+                pk = ab
             sum_sq += s * s
             if (s >= 0.0 and prev < 0.0) or (s < 0.0 and prev >= 0.0):
                 crossings += 1
             prev = s
-        r = math.sqrt(sum_sq / flen)
-        rms[f] = r
+        rms[f] = math.sqrt(sum_sq / flen)
+        peak[f] = pk
         zcr[f] = crossings / flen
-        if r > max_rms:
-            max_rms = r
 
+    # Strip Gemini TTS's signature ~170-220ms full-scale clipping static blast at the tail
+    valid_frames = num_frames
+    tail_start = max(0, num_frames - 42)
+
+    def is_blast(f: int) -> bool:
+        return (peak[f] >= 0.85 and rms[f] >= 0.20 and zcr[f] >= 0.16) or (
+            peak[f] >= 0.95 and rms[f] >= 0.30
+        )
+
+    blast_count = 0
+    first_blast = -1
+    for f in range(tail_start, num_frames):
+        if is_blast(f):
+            blast_count += 1
+            if first_blast == -1:
+                first_blast = f
+
+    if blast_count >= 3 and first_blast > 4:
+        cut = first_blast
+        while cut > 4 and (peak[cut - 1] >= 0.72 or (zcr[cut - 1] >= 0.17 and rms[cut - 1] > 0.012)):
+            cut -= 1
+        valid_frames = max(4, cut - 1)
+
+    max_rms = max(rms[:valid_frames]) if valid_frames > 0 else 0.0
     if max_rms < 0.004:
-        return pcm_bytes[:even_len]
+        return pcm_bytes[: min(even_len, valid_frames * frame_size * 2)]
 
-    speech_thresh = max(0.024, max_rms * 0.11)
-    quiet_thresh = max(0.014, max_rms * 0.055)
+    speech_thresh = max(0.018, max_rms * 0.09)
     is_speech = [
-        (rms[f] >= speech_thresh and not (zcr[f] > 0.34 and rms[f] < max_rms * 0.38))
-        for f in range(num_frames)
+        (rms[f] >= speech_thresh and not (zcr[f] > 0.36 and rms[f] < max_rms * 0.35))
+        for f in range(valid_frames)
     ]
 
     first_frame = 0
-    for f in range(num_frames):
+    for f in range(valid_frames):
         if is_speech[f]:
             first_frame = f
             break
 
-    last_frame = num_frames - 1
-    while last_frame > first_frame:
-        while last_frame > first_frame and not is_speech[last_frame]:
-            last_frame -= 1
-        if last_frame <= first_frame:
-            break
-
-        run_start = last_frame
-        while run_start > first_frame and (is_speech[run_start - 1] or rms[run_start - 1] >= quiet_thresh):
-            run_start -= 1
-        run_len = last_frame - run_start + 1
-
-        gap = 0
-        g = run_start - 1
-        while g >= first_frame and rms[g] < quiet_thresh:
-            gap += 1
-            g -= 1
-
-        if run_len <= 16 and gap >= 14 and g >= first_frame:
-            blip_zcr = sum(zcr[k] for k in range(run_start, last_frame + 1)) / run_len
-            blip_max = max(rms[k] for k in range(run_start, last_frame + 1))
-            if blip_zcr > 0.24 or blip_max < max_rms * 0.35:
-                last_frame = g
-                continue
-        break
+    last_frame = valid_frames - 1
+    while last_frame > first_frame and not is_speech[last_frame]:
+        last_frame -= 1
 
     lead_samples = int(round(sample_rate * 0.02))
-    tail_samples = int(round(sample_rate * 0.07))
-    fade_in = int(round(sample_rate * 0.012))
-    fade_out = int(round(sample_rate * 0.055))
+    tail_samples = int(round(sample_rate * 0.045))
+    fade_in = int(round(sample_rate * 0.01))
+    fade_out = int(round(sample_rate * 0.038))
     pad_zeros = int(round(sample_rate * 0.035))
 
+    hard_limit = min(n, valid_frames * frame_size)
     slice_start = max(0, first_frame * frame_size - lead_samples)
-    slice_end = min(n, (last_frame + 1) * frame_size + tail_samples)
+    slice_end = min(hard_limit, (last_frame + 1) * frame_size + tail_samples)
     body_len = max(1, slice_end - slice_start)
 
     out_arr = array.array("h", [0] * (body_len + pad_zeros))
@@ -286,7 +297,7 @@ def clean_gemini_pcm16(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
         rem = body_len - 1 - i
         if rem < fade_out:
             env = 0.5 * (1.0 - math.cos(math.pi * (rem / fade_out)))
-            lp_prev = lp_prev * 0.65 + s * 0.35
+            lp_prev = lp_prev * 0.6 + s * 0.4
             s = lp_prev * env
         else:
             lp_prev = s
@@ -392,10 +403,11 @@ def synthesize_gemini(
     model: str,
     voice_name: str,
     encoder: str,
-    retries: int = 4,
-) -> None:
+    retries: int = 3,
+) -> dict:
     speak_text = re.sub(r"\s*/\s*", ", ", text)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
     def _do_request(include_lang: bool):
         speech_cfg = {
             "voiceConfig": {
@@ -438,6 +450,15 @@ def synthesize_gemini(
                     pass
                 if first_exc.code == 400 and ("languageCode" in err_txt or "speechConfig" in err_txt):
                     data = _do_request(False)
+                elif first_exc.code == 429:
+                    is_daily = bool(re.search(r"PerDay|per_day|daily", err_txt, re.IGNORECASE))
+                    if is_daily:
+                        raise RuntimeError(f"DAILY_QUOTA: HTTP 429 {err_txt[:240]}") from first_exc
+                    retry_match = re.search(r"retry\s+in\s+([0-9]+(?:\.[0-9]+)?)s", err_txt, re.IGNORECASE)
+                    wait_s = min(75.0, float(retry_match.group(1)) + 2.0) if retry_match else min(65.0, 15.0 * (attempt + 1))
+                    print(f"  Per-minute rate limit (429) on {text!r} — waiting {wait_s:.0f}s...", file=sys.stderr)
+                    time.sleep(wait_s)
+                    continue
                 else:
                     raise RuntimeError(f"Gemini HTTP {first_exc.code}: {err_txt[:260]}") from first_exc
             parts = data["candidates"][0]["content"]["parts"]
@@ -449,33 +470,22 @@ def synthesize_gemini(
             rate_match = re.search(r"rate=(\d+)", mime)
             sample_rate = int(rate_match.group(1)) if rate_match else 24000
 
+            pcm_bytes = raw_audio[44:] if raw_audio[:4] == b"RIFF" else raw_audio
+            audio_sec = max(0.2, len(pcm_bytes) / float(sample_rate * 2))
+
             if "audio/mpeg" in mime or "audio/mp3" in mime:
                 out_path.write_bytes(raw_audio)
             elif "audio/wav" in mime and encoder == "wav":
                 out_path.write_bytes(raw_audio)
             else:
-                pcm_bytes = raw_audio[44:] if raw_audio[:4] == b"RIFF" else raw_audio
                 encode_pcm_to_file(pcm_bytes, sample_rate, out_path, encoder)
-            return
-        except urllib.error.HTTPError as exc:
-            err_body = ""
-            try:
-                err_body = exc.read().decode("utf-8", errors="ignore")
-            except Exception:
-                pass
-            last_err = f"HTTP {exc.code}: {err_body[:240]}"
-            if exc.code == 429:
-                is_daily = bool(re.search(r"PerDay|per_day|daily", err_body, re.IGNORECASE))
-                if is_daily:
-                    raise RuntimeError(f"DAILY_QUOTA: HTTP 429 {err_body[:240]}") from exc
-                retry_match = re.search(r"retry\s+in\s+([0-9]+(?:\.[0-9]+)?)s", err_body, re.IGNORECASE)
-                wait_s = min(75.0, float(retry_match.group(1)) + 2.0) if retry_match else min(65.0, 15.0 * (attempt + 1))
-                print(f"  Per-minute rate limit (429) on {text!r} — waiting {wait_s:.0f}s...", file=sys.stderr)
-                time.sleep(wait_s)
-                continue
-            if exc.code in (400, 401, 403, 404):
-                raise RuntimeError(f"Gemini HTTP {exc.code}: {err_body[:260]}") from exc
-            time.sleep(2.0 * (attempt + 1))
+
+            usage = data.get("usageMetadata") or {}
+            in_tok = int(usage.get("promptTokenCount") or max(4, len(speak_text)))
+            out_tok = int(usage.get("candidatesTokenCount") or max(15, round(audio_sec * 25)))
+            return {"input_tokens": in_tok, "output_tokens": out_tok, "audio_sec": audio_sec}
+        except RuntimeError:
+            raise
         except Exception as exc:
             last_err = exc
             time.sleep(2.0 * (attempt + 1))
@@ -524,7 +534,8 @@ def main() -> int:
     parser.add_argument("--model", default="gemini-3.8-flash-lite-tts", help="Preferred Gemini TTS model (for --engine gemini)")
     parser.add_argument("--voice", default=None, help="Voice name (default: si-LK-ThiliniNeural for neural, Aoede for gemini)")
     parser.add_argument("--workers", type=int, default=None, help="Parallel worker threads (default: 6 for neural, 5 for gtts, 1 for gemini)")
-    parser.add_argument("--delay", type=float, default=None, help="Seconds to pause between Gemini requests (default: 13.0s for free tier RPM)")
+    parser.add_argument("--delay", type=float, default=None, help="Seconds to pause between Gemini requests (default: 1.2s for paid tier, or set 13.0 for free tier)")
+    parser.add_argument("--max-usd", type=float, default=0.50, help="Hard USD spend ceiling for Gemini runs (stops immediately if reached; default: $0.50)")
     parser.add_argument("--limit", type=int, default=0, help="Optional max clips to generate in this batch (0 = all)")
     parser.add_argument("--force", action="store_true", help="Regenerate clips even if already generated by this engine")
     parser.add_argument("--dry-run", action="store_true", help="List extracted Sinhala entries and exit")
@@ -594,8 +605,23 @@ def main() -> int:
 
     completed = 0
     failed = []
+    total_in_tokens = 0
+    total_out_tokens = 0
+    total_audio_sec = 0.0
 
-    # Preflight first clip
+    def est_usd_conservative() -> float:
+        # Conservative upper-bound estimate ($1/1M input & $12/1M audio output — 2x Dec 2026 Flash-Lite rates)
+        return (total_in_tokens / 1_000_000.0) * 1.0 + (total_out_tokens / 1_000_000.0) * 12.0
+
+    if args.engine == "gemini":
+        est_batch_low = len(todo) * 1.6 * 25 / 1_000_000.0 * 6.0
+        est_batch_high = len(todo) * 1.6 * 25 / 1_000_000.0 * 12.0
+        print(
+            f"Safety guardrails: model locked to '{args.model}' | hard spend cap: ${args.max_usd:.2f} USD | "
+            f"estimated batch cost: ~${est_batch_low:.3f}-${est_batch_high:.3f} USD"
+        )
+
+    # Preflight first clip (strictly uses requested Gemini model — never silently switches to a pricier model)
     first_text, first_rel, first_path = todo[0]
     if args.engine == "neural":
         try:
@@ -605,24 +631,16 @@ def main() -> int:
             print(f"ERROR: Neural TTS preflight failed ({exc}).", file=sys.stderr)
             return 1
     elif args.engine == "gemini":
-        candidates = [args.model] + [m for m in GEMINI_MODEL_CANDIDATES if m != args.model]
-        preflight_ok = False
-        last_pf_err = None
-        for cand in candidates:
-            try:
-                print(f"Testing Gemini TTS model: {cand} (voice: {args.voice})...")
-                synthesize_gemini(first_text, first_path, api_key, cand, args.voice, encoder, retries=2)
-                active_model = cand
-                preflight_ok = True
-                print(f"  Using model: {active_model}")
-                break
-            except Exception as exc:
-                last_pf_err = exc
-                msg = str(exc)
-                if "API key not valid" in msg or "API_KEY_INVALID" in msg or "HTTP 401" in msg or "HTTP 403" in msg:
-                    break
-        if not preflight_ok:
-            print(f"ERROR: Gemini preflight failed ({last_pf_err}).", file=sys.stderr)
+        try:
+            print(f"Testing Gemini TTS model: {args.model} (voice: {args.voice})...")
+            u = synthesize_gemini(first_text, first_path, api_key, args.model, args.voice, encoder, retries=2)
+            active_model = args.model
+            total_in_tokens += u["input_tokens"]
+            total_out_tokens += u["output_tokens"]
+            total_audio_sec += u["audio_sec"]
+            print(f"  Preflight OK! First clip: {u['audio_sec']:.2f}s ({u['output_tokens']} audio tokens)")
+        except Exception as exc:
+            print(f"ERROR: Gemini preflight failed ({exc}).", file=sys.stderr)
             return 1
     else:
         try:
@@ -637,24 +655,37 @@ def main() -> int:
     todo = todo[1:]
 
     if args.engine == "gemini":
-        delay_s = args.delay if args.delay is not None else 13.0
+        delay_s = args.delay if args.delay is not None else 1.2
         total_batch = len(todo) + 1
         for text, rel, out_path in todo:
+            if est_usd_conservative() >= args.max_usd:
+                print(
+                    f"  SAFETY STOP: Conservative spend cap (${args.max_usd:.2f}) reached — stopping immediately and saving checkpoint!",
+                    file=sys.stderr,
+                )
+                break
             if delay_s > 0:
                 time.sleep(delay_s)
             try:
-                synthesize_gemini(text, out_path, api_key, active_model, args.voice, encoder, retries=5)
+                u = synthesize_gemini(text, out_path, api_key, active_model, args.voice, encoder, retries=3)
+                total_in_tokens += u["input_tokens"]
+                total_out_tokens += u["output_tokens"]
+                total_audio_sec += u["audio_sec"]
                 manifest_clips[text] = rel
                 clip_engines[text] = "gemini"
                 completed += 1
                 if completed % 5 == 0 or completed == total_batch:
                     write_manifest(manifest_clips, clip_engines, "gemini", active_model, args.voice)
-                    print(f"  Progress: {completed}/{total_batch} (checkpoint saved)")
+                    est_actual = (total_in_tokens / 1_000_000.0) * 0.50 + (total_out_tokens / 1_000_000.0) * 6.0
+                    print(
+                        f"  Progress: {completed}/{total_batch} | Audio: {total_audio_sec:.0f}s | "
+                        f"Est. cost: ~${est_actual:.4f} (cap: ${args.max_usd:.2f})"
+                    )
             except Exception as exc:
                 failed.append((text, str(exc)))
                 print(f"  WARN: {exc}", file=sys.stderr)
                 if "DAILY_QUOTA" in str(exc) or "PerDay" in str(exc):
-                    print("  Daily free-tier quota reached — checkpoint saved! Re-run tomorrow to resume automatically.", file=sys.stderr)
+                    print("  Daily quota reached — checkpoint saved! Re-run to resume automatically.", file=sys.stderr)
                     break
     elif args.engine == "neural":
         max_workers = max(1, min(args.workers or 6, 8))

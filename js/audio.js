@@ -264,105 +264,107 @@ function cleanGeminiPcm16(pcmBytes, sampleRate = 24000) {
   mean /= n;
   for (let i = 0; i < n; i++) samples[i] -= mean;
 
-  // 2. Analyze 10ms frames for RMS energy and Zero-Crossing Rate (ZCR)
+  // 2. Analyze 10ms frames for RMS, Peak, and Zero-Crossing Rate (ZCR)
   const frameSize = Math.max(64, Math.round(sampleRate * 0.01));
   const numFrames = Math.ceil(n / frameSize);
   const rms = new Float32Array(numFrames);
+  const peak = new Float32Array(numFrames);
   const zcr = new Float32Array(numFrames);
-  let maxRms = 0;
 
   for (let f = 0; f < numFrames; f++) {
     const start = f * frameSize;
     const end = Math.min(n, start + frameSize);
     const len = end - start;
     let sumSq = 0;
+    let pk = 0;
     let crossings = 0;
     let prev = samples[start];
     for (let i = start; i < end; i++) {
       const s = samples[i];
+      const abs = s < 0 ? -s : s;
+      if (abs > pk) pk = abs;
       sumSq += s * s;
       if ((s >= 0 && prev < 0) || (s < 0 && prev >= 0)) crossings++;
       prev = s;
     }
-    const r = Math.sqrt(sumSq / Math.max(1, len));
-    rms[f] = r;
+    rms[f] = Math.sqrt(sumSq / Math.max(1, len));
+    peak[f] = pk;
     zcr[f] = crossings / Math.max(1, len);
-    if (r > maxRms) maxRms = r;
   }
 
+  // 3. Detect & chop Gemini TTS's signature ~170-220ms full-scale clipping static blast at clip end
+  //    (rms 0.22-0.65, peak 0.88-1.00, zcr 0.18-0.55)
+  let validFrames = numFrames;
+  const tailWindow = Math.min(numFrames, 42); // last 420ms
+  const tailStart = numFrames - tailWindow;
+  const isBlastFrame = (f) =>
+    (peak[f] >= 0.85 && rms[f] >= 0.2 && zcr[f] >= 0.16) ||
+    (peak[f] >= 0.95 && rms[f] >= 0.3);
+
+  let blastCount = 0;
+  let firstBlastFrame = -1;
+  for (let f = tailStart; f < numFrames; f++) {
+    if (isBlastFrame(f)) {
+      blastCount++;
+      if (firstBlastFrame === -1) firstBlastFrame = f;
+    }
+  }
+
+  if (blastCount >= 3 && firstBlastFrame > 4) {
+    // Walk back across any ramp-up static frames right before the blast into the quiet post-speech trough
+    let cut = firstBlastFrame;
+    while (cut > 4 && (peak[cut - 1] >= 0.72 || (zcr[cut - 1] >= 0.17 && rms[cut - 1] > 0.012))) {
+      cut--;
+    }
+    // Keep a tiny 10ms safety margin before the blast edge
+    validFrames = Math.max(4, cut - 1);
+  }
+
+  // 4. Compute true speech maxRms ONLY over the blast-free region
+  let maxRms = 0;
+  for (let f = 0; f < validFrames; f++) {
+    if (rms[f] > maxRms) maxRms = rms[f];
+  }
   if (maxRms < 0.004) {
-    return pcmBytes.subarray(0, evenLen);
+    return pcmBytes.subarray(0, Math.min(evenLen, validFrames * frameSize * 2));
   }
 
-  const speechThresh = Math.max(0.024, maxRms * 0.11);
-  const quietThresh = Math.max(0.014, maxRms * 0.055);
-  const isSpeech = new Uint8Array(numFrames);
-  for (let f = 0; f < numFrames; f++) {
-    // Reject broadband high-ZCR static hiss frames
-    const looksLikeStatic = zcr[f] > 0.34 && rms[f] < maxRms * 0.38;
+  const speechThresh = Math.max(0.018, maxRms * 0.09);
+  const isSpeech = new Uint8Array(validFrames);
+  for (let f = 0; f < validFrames; f++) {
+    const looksLikeStatic = zcr[f] > 0.36 && rms[f] < maxRms * 0.35;
     isSpeech[f] = rms[f] >= speechThresh && !looksLikeStatic ? 1 : 0;
   }
 
-  // Find first real speech frame
   let firstFrame = 0;
-  for (let f = 0; f < numFrames; f++) {
+  for (let f = 0; f < validFrames; f++) {
     if (isSpeech[f]) {
       firstFrame = f;
       break;
     }
   }
 
-  // Find last real speech frame, ignoring any detached trailing static burst
-  // (a short <= 160ms noise blip preceded by >= 140ms of quiet silence)
-  let lastFrame = numFrames - 1;
-  while (lastFrame > firstFrame) {
-    while (lastFrame > firstFrame && !isSpeech[lastFrame]) lastFrame--;
-    if (lastFrame <= firstFrame) break;
-
-    let runStart = lastFrame;
-    while (runStart > firstFrame && (isSpeech[runStart - 1] || rms[runStart - 1] >= quietThresh)) {
-      runStart--;
-    }
-    const runLen = lastFrame - runStart + 1;
-    let gap = 0;
-    let g = runStart - 1;
-    while (g >= firstFrame && rms[g] < quietThresh) {
-      gap++;
-      g--;
-    }
-
-    // If this tail blip is short and detached by a clear silence gap, check if it's noise/static
-    if (runLen <= 16 && gap >= 14 && g >= firstFrame) {
-      let blipAvgZcr = 0;
-      let blipMaxRms = 0;
-      for (let k = runStart; k <= lastFrame; k++) {
-        blipAvgZcr += zcr[k];
-        if (rms[k] > blipMaxRms) blipMaxRms = rms[k];
-      }
-      blipAvgZcr /= runLen;
-      if (blipAvgZcr > 0.24 || blipMaxRms < maxRms * 0.35) {
-        lastFrame = g;
-        continue;
-      }
-    }
-    break;
+  let lastFrame = validFrames - 1;
+  while (lastFrame > firstFrame && !isSpeech[lastFrame]) {
+    lastFrame--;
   }
 
-  // 3. Slice with clean 20ms lead-in and 70ms release tail, then smooth cosine fades + 35ms pure silence
+  // 5. Slice cleanly with 20ms lead-in, up to 45ms natural release (never crossing validFrames!),
+  //    smooth 35ms cosine fade-out to exact digital 0, and 35ms clean silence tail
   const leadSamples = Math.round(sampleRate * 0.02);
-  const tailSamples = Math.round(sampleRate * 0.07);
-  const fadeInSamples = Math.round(sampleRate * 0.012);
-  const fadeOutSamples = Math.round(sampleRate * 0.055);
+  const tailSamples = Math.round(sampleRate * 0.045);
+  const fadeInSamples = Math.round(sampleRate * 0.01);
+  const fadeOutSamples = Math.round(sampleRate * 0.038);
   const padZeroSamples = Math.round(sampleRate * 0.035);
 
+  const hardLimitSample = Math.min(n, validFrames * frameSize);
   const sliceStart = Math.max(0, firstFrame * frameSize - leadSamples);
-  const sliceEnd = Math.min(n, (lastFrame + 1) * frameSize + tailSamples);
+  const sliceEnd = Math.min(hardLimitSample, (lastFrame + 1) * frameSize + tailSamples);
   const bodyLen = Math.max(1, sliceEnd - sliceStart);
   const outLen = bodyLen + padZeroSamples;
   const outBytes = new Uint8Array(outLen * 2);
   const outView = new DataView(outBytes.buffer);
 
-  // Soft low-pass smoothing on the final fade-out tail to eliminate any subtle hiss
   let lpPrev = 0;
   for (let i = 0; i < bodyLen; i++) {
     let s = samples[sliceStart + i];
@@ -374,7 +376,7 @@ function cleanGeminiPcm16(pcmBytes, sampleRate = 24000) {
     if (rem < fadeOutSamples) {
       const t = rem / fadeOutSamples;
       const env = 0.5 * (1 - Math.cos(Math.PI * t));
-      lpPrev = lpPrev * 0.65 + s * 0.35;
+      lpPrev = lpPrev * 0.6 + s * 0.4;
       s = lpPrev * env;
     } else {
       lpPrev = s;
@@ -382,7 +384,6 @@ function cleanGeminiPcm16(pcmBytes, sampleRate = 24000) {
     const clamped = Math.max(-1, Math.min(1, s));
     outView.setInt16(i * 2, Math.round(clamped * 32767), true);
   }
-  // Remaining padZeroSamples are already exact digital 0
 
   return outBytes;
 }
@@ -526,7 +527,7 @@ async function requestSingleGeminiModel(modelId, speakText, settings) {
 }
 
 async function fetchGeminiTtsUrl(text, settings) {
-  const key = `v3|${settings.model}|${settings.voice}|${normalizeAudioKey(text)}`;
+  const key = `v4|${settings.model}|${settings.voice}|${normalizeAudioKey(text)}`;
   if (geminiBlobCache.has(key)) {
     return { objUrl: geminiBlobCache.get(key), usedModel: settings.model, cached: true };
   }

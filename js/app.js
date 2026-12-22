@@ -37,7 +37,12 @@ import {
   initSovSentenceBuilderDnD,
   playTrainWhistle,
   playDiscoveryChime
-} from './games.js?v=67';
+} from './games.js?v=68';
+import {
+  renderRuledTraceGameShell,
+  initRuledTraceGame,
+  RULED_TRACE_LETTERS
+} from './ruled_trace_game.js?v=12';
 import {
   speakSinhala,
   findSinhalaVoice,
@@ -62,7 +67,7 @@ import {
   playBadgeUnlockCheer,
   playWheelTick,
   playWheelLandChime
-} from './audio.js?v=67';
+} from './audio.js?v=68';
 
 const STORAGE_KEY = 'ayubowan_sinhala_v2';
 
@@ -101,8 +106,10 @@ const defaultState = {
   trainStopIndex: 0,
   trainSolvedIds: [],
   sovSolvedIds: [],
+  ruledTraceIndex: 0,
+  ruledTraceMastered: [],
   districtPuzzlePlaced: 0,
-  scriptTab: 'combiner',
+  scriptTab: 'trace-letters',
   selectedConsonant: 'ක',
   selectedPillamId: 'inherent',
   traceLetter: 'අ',
@@ -521,14 +528,14 @@ function renderWelcomeHome() {
       </div>
 
       <div class="home-summary-grid studio-showcase-grid">
-        <button class="summary-card studio-accent-sand" data-open-sand-tray="1" type="button">
+        <button class="summary-card studio-accent-script" data-open-script-lab="trace-letters" type="button">
           <div class="summary-card-top">
-            <div class="summary-icon" aria-hidden="true">🏖️</div>
-            <span class="summary-pill">Sand + Ink Paper</span>
+            <div class="summary-icon" aria-hidden="true">අ</div>
+            <span class="summary-pill">Ruled Paper • Pillam • Sand Tray</span>
           </div>
-          <h3>Practice Letters</h3>
-          <p>Carve letters in sunlit beach sand with tactile sound effects, then write color-matched words with fountain ink pens.</p>
-          <span class="summary-link">Start Writing →</span>
+          <h3>Sinhala Script Lab &amp; Letter Writing</h3>
+          <p>Trace all 60 Sinhala vowels &amp; consonants on 5-line ruled paper or beach sand, combine consonants with <em>Pillam</em> vowel signs, and write words with fountain ink pens.</p>
+          <span class="summary-link">Open Script Lab →</span>
         </button>
 
         <button class="summary-card studio-accent-play" data-nav="practice" type="button">
@@ -539,16 +546,6 @@ function renderWelcomeHome() {
           <h3>Games &amp; Interactive Practice</h3>
           <p>Build lasting memory with picture matching, Sinhala word puzzles, SOV sentence building, and real street roleplays.</p>
           <span class="summary-link">Play &amp; Practice →</span>
-        </button>
-
-        <button class="summary-card studio-accent-script" data-nav="script" type="button">
-          <div class="summary-card-top">
-            <div class="summary-icon" aria-hidden="true">අ</div>
-            <span class="summary-pill">Pillam Lab</span>
-          </div>
-          <h3>Sinhala Script Lab</h3>
-          <p>Combine consonants with curvy <em>Pillam</em> vowel modifiers, hear every syllable aloud, and trace rounded strokes.</p>
-          <span class="summary-link">Open Script Lab →</span>
         </button>
 
         <button class="summary-card studio-accent-ranks" data-enter-track="diaspora" type="button">
@@ -562,16 +559,6 @@ function renderWelcomeHome() {
           <h3>Complete Quests and Earn Gold Coins</h3>
           <p>Collect traditional Sri Lankan gold coins across island quests and writing boards to climb from <em>Little Gecko</em> to <em>Royal Lion</em>.</p>
           <span class="summary-link">View Quests &amp; Ranks →</span>
-        </button>
-
-        <button class="summary-card studio-accent-video" data-nav="videos" type="button">
-          <div class="summary-card-top">
-            <div class="summary-icon" aria-hidden="true">🎬</div>
-            <span class="summary-pill">Video Library</span>
-          </div>
-          <h3>Teacher's Lessons</h3>
-          <p>Guided video curriculum covering street signs, ancient chronicles, spoken vs. literary Sinhala, and classic idioms.</p>
-          <span class="summary-link">Browse Lessons →</span>
         </button>
 
         <button class="summary-card studio-accent-culture" data-nav="culture" type="button">
@@ -806,7 +793,10 @@ function renderKidsHome() {
                 Open Sand Tray
               </button>
               <button class="btn btn-outline" data-open-ruled-paper="1" type="button">
-                Open Ruled Paper
+                Open Ruled Paper Words
+              </button>
+              <button class="btn btn-primary" data-open-script-lab="trace-letters" type="button">
+                Open Full Script Lab ✍️
               </button>
             </div>
           </div>
@@ -905,6 +895,56 @@ function renderKidsChapterView() {
 
 let sandTrayCleanup = null;
 let sandAdvanceTimer = null;
+
+let _sandCrabSprites = null;
+function getSandCrabSprites() {
+  if (!_sandCrabSprites) {
+    const urls = [
+      'UI objects/crab-red.png?v=1',
+      'UI objects/crab-teal.png?v=1',
+      'UI objects/crab-gold.png?v=1'
+    ];
+    _sandCrabSprites = urls.map((u) => {
+      const img = new Image();
+      img.src = u;
+      return img;
+    });
+  }
+  return _sandCrabSprites;
+}
+
+let _sandStylusSprite = null;
+function getSandStylusSprite() {
+  if (!_sandStylusSprite) {
+    const img = new Image();
+    img.src = 'UI objects/sand-stylus.png?v=2';
+    _sandStylusSprite = img;
+  }
+  return _sandStylusSprite;
+}
+
+function playCrabPanicSqueak() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ac = new AudioCtx();
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, ac.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1180, ac.currentTime + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(740, ac.currentTime + 0.17);
+    gain.gain.setValueAtTime(0.14, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.19);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + 0.2);
+    osc.onended = () => ac.close().catch(() => {});
+  } catch {
+    // ignore audio errors
+  }
+}
 
 function stopSandTrayEngine() {
   if (sandAdvanceTimer) {
@@ -1022,6 +1062,9 @@ function renderSandTrayView() {
           </div>
         </div>
         <div class="sand-prompt-controls">
+          <button class="action-chip rtrace-demo-btn" id="btn-sand-replay" type="button">
+            ▶ Replay Demo
+          </button>
           <button
             class="action-chip"
             data-speak-glyph="${item.letter}"
@@ -1056,9 +1099,14 @@ function renderSandTrayView() {
       </div>
 
       <div class="sand-actions-row">
-        <button class="btn btn-outline" id="btn-sand-smooth" type="button">
-          Smooth Sand
-        </button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-outline" id="btn-sand-retry" type="button">
+            ↺ Try Again
+          </button>
+          <button class="btn btn-outline" id="btn-sand-smooth" type="button">
+            Smooth Sand
+          </button>
+        </div>
         <div class="sand-actions-right">
           <button class="btn btn-warm" id="btn-sand-check" type="button">
             ✨ Check My Tracing (+10 ${KAHAVANU_ICON_HTML})
@@ -1123,6 +1171,14 @@ function initSandTrayCanvas() {
   centerStroke.width = W;
   centerStroke.height = H;
   const centerCtx = centerStroke.getContext('2d', { willReadFrequently: true });
+
+  const crumbsLayer = document.createElement('canvas');
+  crumbsLayer.width = W;
+  crumbsLayer.height = H;
+  const crumbsCtx = crumbsLayer.getContext('2d');
+
+  let sandUserStrokes = [];
+  let activeSandUserStroke = null;
 
   let glyphLayout = {
     fontSpec: '700 320px "Noto Sans Sinhala", "Sinhala Sangam MN", sans-serif',
@@ -1293,10 +1349,57 @@ function initSandTrayCanvas() {
   function resetSurfaceImmediate() {
     surfCtx.clearRect(0, 0, W, H);
     surfCtx.drawImage(baseSand, 0, 0);
+    crumbsCtx.clearRect(0, 0, W, H);
+    sandUserStrokes = [];
+    activeSandUserStroke = null;
     strokeCtx.clearRect(0, 0, W, H);
     centerCtx.clearRect(0, 0, W, H);
     hasTraced = false;
     rewardedThisTrace = false;
+    sandActiveStrokeIdx = 0;
+    sandHighestIdx = 0;
+    sandOffTrackTimer = 0;
+    sandVictoryCrabs = [];
+  }
+
+  // Build exact guided stroke paths from RULED_TRACE_LETTERS for all 31 kids sand tray letters
+  const traceDef = RULED_TRACE_LETTERS.find((r) => r.letter === item.letter) || null;
+  let sandStrokesPx = [];
+  let sandWaypointsPx = [];
+  let sandTotalPtsAll = 0;
+  let sandMode = traceDef ? 'demo' : 'trace'; // 'demo' | 'trace' | 'complete'
+  let sandDemoProgress = 0;
+  let sandDemoPauseFrames = 0;
+  let sandPulsePhase = 0;
+  let sandActiveStrokeIdx = 0;
+  let sandHighestIdx = 0;
+  let sandOffTrackTimer = 0;
+  let sandVictoryCrabs = []; // array of celebration crabs that crawl in from the sides and eat sand!
+
+  if (traceDef) {
+    const rawStrokes = traceDef.buildStrokes();
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    rawStrokes.forEach((st) => {
+      st.forEach(([x, y]) => {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      });
+    });
+    const spanX = Math.max(1, maxX - minX);
+    const spanY = Math.max(1, maxY - minY);
+    const targetSpan = Math.min(W, H) * 0.64;
+    const scale = targetSpan / Math.max(spanX, spanY);
+    const midX = (minX + maxX) / 2;
+    const midY = (minY + maxY) / 2;
+    const mapPt = (ux, uy) => [W / 2 + (ux - midX) * scale, H / 2 + (uy - midY) * scale];
+    sandStrokesPx = rawStrokes.map((st) => st.map(([ux, uy]) => mapPt(ux, uy)));
+    sandTotalPtsAll = sandStrokesPx.reduce((s, st) => s + st.length, 0);
+    sandWaypointsPx = (traceDef.waypoints || []).map((wp) => {
+      const [cx, cy] = mapPt(wp.x, wp.y);
+      return { n: wp.n, x: cx, y: cy };
+    });
   }
 
   let drawing = false;
@@ -1325,12 +1428,366 @@ function initSandTrayCanvas() {
     sandPhoto.addEventListener('load', onSandPhotoReady, { once: true });
   }
 
+  function strokeSandGuidePolyline(pts, count, color, width, alpha, dashed) {
+    if (count < 2) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (dashed) ctx.setLineDash([8, 8]);
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < count; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSandArrow(pts, idxOnPath, color) {
+    if (idxOnPath < 2 || idxOnPath >= pts.length - 1) return;
+    const pPrev = pts[idxOnPath - 2];
+    const pCurr = pts[idxOnPath];
+    const angle = Math.atan2(pCurr[1] - pPrev[1], pCurr[0] - pPrev[0]);
+    const size = 9;
+    ctx.save();
+    ctx.translate(pCurr[0], pCurr[1]);
+    ctx.rotate(angle);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.7, -size * 0.58);
+    ctx.lineTo(-size * 0.4, 0);
+    ctx.lineTo(-size * 0.7, size * 0.58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSandStylus(x, y, angle) {
+    const stylusImg = getSandStylusSprite();
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Warm contact glow where the wooden tip carves into the sand
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
+    glow.addColorStop(0, 'rgba(245, 158, 11, 0.52)');
+    glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tilt = Math.sin(angle) * 0.07;
+    if (stylusImg && stylusImg.complete && stylusImg.naturalWidth > 0) {
+      const drawH = 126;
+      const drawW = drawH * (stylusImg.naturalWidth / stylusImg.naturalHeight);
+      const tipOffX = -drawW * 0.025;
+      const tipOffY = -drawH * 0.972;
+
+      ctx.rotate(tilt);
+      // Soft realistic cast shadow on the sand beneath the stick
+      ctx.save();
+      ctx.shadowColor = 'rgba(72, 42, 14, 0.42)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetX = 8;
+      ctx.shadowOffsetY = 12;
+      ctx.drawImage(stylusImg, tipOffX, tipOffY, drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.rotate(-Math.PI / 4 + tilt);
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(14, -5);
+      ctx.lineTo(54, -6);
+      ctx.lineTo(54, 6);
+      ctx.lineTo(14, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Spawn 5 vibrant 3D crabs from random directions/edges for each letter!
+  function spawnVictoryCrabs() {
+    getSandCrabSprites();
+    sandVictoryCrabs = [];
+    const allPts = sandStrokesPx.flat();
+    for (let i = 0; i < 5; i++) {
+      // Pick a random edge (0=left, 1=right, 2=top, 3=bottom) and random coordinate along that edge
+      const side = Math.floor(Math.random() * 4);
+      let sx = -52;
+      let sy = H * 0.5;
+      if (side === 0) {
+        sx = -52;
+        sy = 50 + Math.random() * (H - 100);
+      } else if (side === 1) {
+        sx = W + 52;
+        sy = 50 + Math.random() * (H - 100);
+      } else if (side === 2) {
+        sx = 50 + Math.random() * (W - 100);
+        sy = -52;
+      } else {
+        sx = 50 + Math.random() * (W - 100);
+        sy = H + 52;
+      }
+
+      let tx = 70 + Math.random() * (W - 140);
+      let ty = 70 + Math.random() * (H - 140);
+      if (allPts.length > 10) {
+        const pick = allPts[Math.floor(Math.random() * allPts.length)];
+        const outAng = Math.atan2(sy - pick[1], sx - pick[0]) + (Math.random() - 0.5) * 0.7;
+        tx = Math.max(58, Math.min(W - 58, pick[0] + Math.cos(outAng) * (34 + Math.random() * 20)));
+        ty = Math.max(64, Math.min(H - 58, pick[1] + Math.sin(outAng) * (34 + Math.random() * 20)));
+      }
+      sandVictoryCrabs.push({
+        x: sx,
+        y: sy,
+        tx,
+        ty,
+        fx: sx,
+        fy: sy,
+        speed: 2.2 + Math.random() * 1.1,
+        size: 60 + Math.floor(Math.random() * 14),
+        spriteIdx: Math.floor(Math.random() * 3),
+        phaseOffset: Math.random() * Math.PI * 2,
+        eating: false,
+        panicked: false,
+        panicFreezeFrames: 0,
+        panicJump: 0,
+        escaped: false
+      });
+    }
+  }
+
+  // Render vibrant 3D Pixar-style crab sprite with lively crawling waddle, sand-eating pellets, and panic escape!
+  function drawCelebrationCrab(crab, phase) {
+    const sprites = getSandCrabSprites();
+    const img = sprites[crab.spriteIdx % sprites.length];
+    const sz = crab.size;
+
+    ctx.save();
+    ctx.translate(crab.x, crab.y);
+
+    let bobY = 0;
+    let tilt = 0;
+    let sx = 1;
+    let sy = 1;
+    if (crab.panicked) {
+      bobY = -Math.abs(Math.sin(phase * 6.5)) * 10 - crab.panicJump;
+      tilt = Math.sin(phase * 9.0) * 0.26;
+      sx = 1.06;
+      sy = 0.94;
+    } else if (crab.eating) {
+      const chomp = (Math.sin(phase * 2.8) + 1) / 2;
+      bobY = -chomp * 2.2;
+      tilt = Math.sin(phase * 1.9) * 0.08;
+      sx = 1 + chomp * 0.05;
+      sy = 1 - chomp * 0.05;
+    } else {
+      bobY = -Math.abs(Math.sin(phase * 3.0)) * 5;
+      tilt = Math.sin(phase * 3.2) * 0.14;
+    }
+
+    ctx.fillStyle = 'rgba(64, 36, 12, 0.26)';
+    ctx.beginPath();
+    ctx.ellipse(0, sz * 0.34, sz * 0.38, sz * 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(0, bobY);
+    ctx.rotate(tilt);
+    ctx.scale(sx, sy);
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      const aspect = img.naturalHeight / img.naturalWidth;
+      const drawW = sz;
+      const drawH = sz * aspect;
+      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    } else {
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(0, 0, sz * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Animated golden sand pellets scooped up toward the crab's mouth while eating!
+    if (crab.eating && !crab.panicked) {
+      [-1, 1].forEach((side) => {
+        const eatT = (Math.sin(phase * 2.3 + (side === 1 ? Math.PI : 0)) + 1) / 2;
+        if (eatT > 0.18 && eatT < 0.92) {
+          const px = side * (sz * 0.28 * (1 - eatT * 0.85));
+          const py = sz * 0.26 - eatT * (sz * 0.22);
+          ctx.fillStyle = '#f3d192';
+          ctx.strokeStyle = '#926226';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      });
+    }
+
+    // Startled "❗" panic bubble above head when clicked!
+    if (crab.panicked) {
+      ctx.rotate(-tilt);
+      ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('❗', 0, -sz * 0.48);
+    }
+
+    ctx.restore();
+  }
+
   function drawFrame() {
+    sandPulsePhase += 0.085;
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(surface, 0, 0);
 
-    // Subtle pressed-sand letter guide (multiply blend + clean silhouette bevel keeps sand grains crisp underneath)
-    if (state.sandShowGuide) {
+    // Guided vector trail & extra-slow kid-friendly animated demo with arrow guides
+    if (sandStrokesPx.length > 0) {
+      if (sandMode !== 'complete') {
+        sandStrokesPx.forEach((st) => {
+          strokeSandGuidePolyline(st, st.length, '#6b441a', 18, 0.16, false);
+          strokeSandGuidePolyline(st, st.length, '#5c3812', 2.2, 0.42, true);
+        });
+      }
+
+      if (sandMode === 'demo') {
+        if (sandDemoProgress < 1) {
+          sandDemoProgress = Math.min(1, sandDemoProgress + 0.0015);
+        } else {
+          sandDemoPauseFrames++;
+          if (sandDemoPauseFrames > 60) {
+            sandMode = 'trace';
+          }
+        }
+        let rem = Math.max(2, Math.floor(sandDemoProgress * sandTotalPtsAll));
+        let tipPt = sandStrokesPx[0][0];
+        let tipAngle = 0;
+        for (let s = 0; s < sandStrokesPx.length; s++) {
+          const st = sandStrokesPx[s];
+          if (rem <= 0) break;
+          const cnt = Math.min(st.length, rem);
+          strokeSandGuidePolyline(st, cnt, '#ea580c', 11, 0.78, false);
+          strokeSandGuidePolyline(st, cnt, '#fde047', 2.4, 0.82, false);
+          const stepArr = Math.max(24, Math.floor(st.length / 5));
+          for (let a = stepArr; a < cnt - 4; a += stepArr) drawSandArrow(st, a, '#c2410c');
+          const tipIdx = Math.min(st.length - 1, Math.max(0, cnt - 1));
+          const prevIdx = Math.max(0, tipIdx - 2);
+          tipPt = st[tipIdx];
+          tipAngle = Math.atan2(tipPt[1] - st[prevIdx][1], tipPt[0] - st[prevIdx][0]);
+          rem -= st.length;
+        }
+        drawSandStylus(tipPt[0], tipPt[1], tipAngle);
+      } else if (sandMode === 'trace' && sandActiveStrokeIdx < sandStrokesPx.length) {
+        const curSt = sandStrokesPx[sandActiveStrokeIdx];
+        const tIdx = Math.min(curSt.length - 1, sandHighestIdx);
+        const [tx, ty] = curSt[tIdx];
+        const pulseR = 15 + Math.sin(sandPulsePhase) * 4;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(tx, ty, pulseR, 0, Math.PI * 2);
+        ctx.fillStyle = sandOffTrackTimer > 0 ? 'rgba(239, 68, 68, 0.36)' : 'rgba(249, 115, 22, 0.36)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(tx, ty, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = sandOffTrackTimer > 0 ? '#ef4444' : '#ea580c';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+
+        const arrIdx = Math.min(curSt.length - 1, tIdx + 6);
+        if (arrIdx > tIdx + 2) drawSandArrow(curSt, arrIdx, '#ea580c');
+        if (sandOffTrackTimer > 0) sandOffTrackTimer--;
+      } else if (sandMode === 'complete' && sandVictoryCrabs.length > 0) {
+        // Multiple vibrant 3D crabs crawl in from the sides, munch sand beside the carved letter, and panic-sprint off-screen if clicked!
+        sandVictoryCrabs.forEach((crab) => {
+          if (crab.escaped) return;
+          if (crab.panicked) {
+            if (crab.panicFreezeFrames > 0) {
+              // Stage 1: Startled jump in place before bolting!
+              const t = 1 - crab.panicFreezeFrames / 16;
+              crab.panicJump = Math.sin(t * Math.PI) * 28;
+              crab.panicFreezeFrames--;
+            } else {
+              // Stage 2: Sprint frantically off-screen in a random direction!
+              crab.panicJump = 0;
+              const dx = crab.fx - crab.x;
+              const dy = crab.fy - crab.y;
+              const dist = Math.hypot(dx, dy);
+              const fleeSpeed = 9.8;
+              if (dist <= fleeSpeed + 2 || crab.x < -65 || crab.x > W + 65 || crab.y < -65 || crab.y > H + 65) {
+                crab.escaped = true;
+                return;
+              }
+              crab.x += (dx / dist) * fleeSpeed;
+              crab.y += (dy / dist) * fleeSpeed;
+              particles.push({
+                x: crab.x - (dx / dist) * 18 + (Math.random() - 0.5) * 10,
+                y: crab.y + 14 + (Math.random() - 0.5) * 8,
+                vx: -(dx / dist) * 1.8 + (Math.random() - 0.5) * 1.4,
+                vy: -0.8 - Math.random() * 1.4,
+                r: 2.2 + Math.random() * 2.2,
+                life: 0.75,
+                color: '#f8e6c1',
+                settle: false
+              });
+            }
+          } else if (!crab.eating) {
+            const dx = crab.tx - crab.x;
+            const dy = crab.ty - crab.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist <= crab.speed + 1) {
+              crab.x = crab.tx;
+              crab.y = crab.ty;
+              crab.eating = true;
+            } else {
+              crab.x += (dx / dist) * crab.speed;
+              crab.y += (dy / dist) * crab.speed;
+            }
+          } else if (Math.random() < 0.08) {
+            particles.push({
+              x: crab.x + (Math.random() - 0.5) * 18,
+              y: crab.y + 10,
+              vx: (Math.random() - 0.5) * 1.5,
+              vy: -0.7 - Math.random() * 1.0,
+              r: 1.5,
+              life: 0.7,
+              color: '#f5e1b5',
+              settle: false
+            });
+          }
+          drawCelebrationCrab(crab, sandPulsePhase + crab.phaseOffset);
+        });
+      }
+
+      if (sandMode !== 'complete') {
+        sandWaypointsPx.forEach((wp, i) => {
+          const isStart = i === 0;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(wp.x, wp.y, isStart ? 11 : 8.5, 0, Math.PI * 2);
+          ctx.fillStyle = isStart ? '#ea580c' : 'rgba(255, 250, 238, 0.88)';
+          ctx.fill();
+          ctx.lineWidth = isStart ? 2 : 1.3;
+          ctx.strokeStyle = isStart ? '#9a3412' : '#c2410c';
+          ctx.stroke();
+          ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+          ctx.fillStyle = isStart ? '#ffffff' : '#9a3412';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(wp.n), wp.x, wp.y + 0.5);
+          ctx.restore();
+        });
+      }
+    } else if (state.sandShowGuide) {
       ctx.save();
       ctx.globalCompositeOperation = 'multiply';
       ctx.font = glyphLayout.fontSpec;
@@ -1411,7 +1868,7 @@ function initSandTrayCanvas() {
       particles = nextParticles;
     }
 
-    if (drawing || particles.length > 0 || sweepProgress >= 0) {
+    if (drawing || particles.length > 0 || sweepProgress >= 0 || sandStrokesPx.length > 0) {
       rafId = requestAnimationFrame(drawFrame);
     } else {
       rafId = null;
@@ -1422,53 +1879,77 @@ function initSandTrayCanvas() {
     if (!rafId) rafId = requestAnimationFrame(drawFrame);
   }
 
-  function carveSandSegment(x1, y1, x2, y2, dist) {
-    const grooveW = Math.max(15, Math.min(24, 22 - dist * 0.18));
+  function rebuildCarvedSandSurface() {
+    // Re-composite base sand + continuous multi-layer 3D bevel strokes + organic crumbly banks (zero segment banding!)
+    surfCtx.clearRect(0, 0, W, H);
+    surfCtx.drawImage(baseSand, 0, 0);
 
-    // 1. Raised bright sunlit dry beach sand ridge (bottom-right pushed mound)
-    surfCtx.save();
-    surfCtx.lineCap = 'round';
-    surfCtx.lineJoin = 'round';
-    surfCtx.strokeStyle = 'rgba(255, 248, 226, 0.62)';
-    surfCtx.lineWidth = grooveW + 10;
-    surfCtx.beginPath();
-    surfCtx.moveTo(x1 + 3.2, y1 + 3.2);
-    surfCtx.lineTo(x2 + 3.2, y2 + 3.2);
-    surfCtx.stroke();
+    if (sandUserStrokes.length > 0) {
+      const grooveW = 20;
+      const drawAllPaths = (ox, oy, width, style) => {
+        surfCtx.save();
+        surfCtx.lineCap = 'round';
+        surfCtx.lineJoin = 'round';
+        surfCtx.lineWidth = width;
+        surfCtx.strokeStyle = style;
+        sandUserStrokes.forEach((st) => {
+          if (st.length < 2) return;
+          surfCtx.beginPath();
+          surfCtx.moveTo(st[0].x + ox, st[0].y + oy);
+          for (let i = 1; i < st.length; i++) surfCtx.lineTo(st[i].x + ox, st[i].y + oy);
+          surfCtx.stroke();
+        });
+        surfCtx.restore();
+      };
 
-    // 2. Upper-left inner trough cast shadow (matching top-left sunlight)
-    surfCtx.strokeStyle = 'rgba(98, 66, 28, 0.36)';
-    surfCtx.lineWidth = grooveW + 6;
-    surfCtx.beginPath();
-    surfCtx.moveTo(x1 - 2.4, y1 - 2.4);
-    surfCtx.lineTo(x2 - 2.4, y2 - 2.4);
-    surfCtx.stroke();
-
-    // 3. Carved damp beach sand trough (semi-translucent so real macro grains stay tactile)
-    surfCtx.strokeStyle = 'rgba(146, 110, 62, 0.72)';
-    surfCtx.lineWidth = grooveW;
-    surfCtx.beginPath();
-    surfCtx.moveTo(x1, y1);
-    surfCtx.lineTo(x2, y2);
-    surfCtx.stroke();
-
-    // 4. Inner trough depth line
-    surfCtx.strokeStyle = 'rgba(104, 72, 34, 0.42)';
-    surfCtx.lineWidth = grooveW * 0.46;
-    surfCtx.beginPath();
-    surfCtx.moveTo(x1 - 0.9, y1 - 0.9);
-    surfCtx.lineTo(x2 - 0.9, y2 - 0.9);
-    surfCtx.stroke();
-
-    // 5. Fine displaced sand speckles along the carved trough rim
-    for (let s = 0; s < 5; s++) {
-      const t = Math.random();
-      const ox = (Math.random() - 0.5) * (grooveW + 6);
-      const oy = (Math.random() - 0.5) * (grooveW + 6);
-      surfCtx.fillStyle = s % 2 === 0 ? 'rgba(255, 248, 228, 0.65)' : 'rgba(112, 78, 38, 0.45)';
-      surfCtx.fillRect(x1 + (x2 - x1) * t + ox, y1 + (y2 - y1) * t + oy, 1.5, 1.5);
+      // 1. Soft bottom-right drop shadow of the raised displaced sand ridge
+      drawAllPaths(4.5, 4.5, grooveW + 13, 'rgba(72, 44, 14, 0.22)');
+      // 2. Bright sunlit bottom-right pushed sand rim (top-left sunlight)
+      drawAllPaths(3.2, 2.8, grooveW + 6, 'rgba(255, 247, 224, 0.82)');
+      // 3. Crisp deep top-left trench wall cast shadow (3D carved depth)
+      drawAllPaths(-2.8, -2.4, grooveW + 2.5, 'rgba(56, 32, 10, 0.78)');
+      // 4. Warm damp golden-brown sand trench floor
+      drawAllPaths(0, 0, grooveW, 'rgba(154, 116, 66, 0.82)');
+      // 5. Subtle recessed inner shadow along top-left of floor
+      drawAllPaths(-1.4, -1.2, grooveW * 0.44, 'rgba(78, 48, 18, 0.48)');
     }
-    surfCtx.restore();
+
+    // 6. Stamp organic crumbly displaced sand mounds & settled grains on top
+    surfCtx.drawImage(crumbsLayer, 0, 0);
+  }
+
+  function carveSandSegment(x1, y1, x2, y2, dist) {
+    const grooveW = 20;
+    const segAngle = Math.atan2(y2 - y1, x2 - x1);
+    const perpX = -Math.sin(segAngle);
+    const perpY = Math.cos(segAngle);
+
+    // Stamp organic crumbly displaced sand clumps along BOTH outer banks onto crumbsLayer
+    crumbsCtx.save();
+    const crumbCount = Math.min(10, Math.max(3, Math.round(dist * 0.65)));
+    for (let c = 0; c < crumbCount; c++) {
+      const t = Math.random();
+      const bx = x1 + (x2 - x1) * t;
+      const by = y1 + (y2 - y1) * t;
+      const side = c % 2 === 0 ? 1 : -1;
+      const bankDist = grooveW * (0.58 + Math.random() * 0.32) * side;
+      const cx = bx + perpX * bankDist + (Math.random() - 0.5) * 3.0;
+      const cy = by + perpY * bankDist + (Math.random() - 0.5) * 3.0;
+      const cr = 1.2 + Math.random() * 2.1;
+
+      crumbsCtx.fillStyle = 'rgba(58, 34, 10, 0.52)';
+      crumbsCtx.beginPath();
+      crumbsCtx.arc(cx + 1.0, cy + 1.0, cr, 0, Math.PI * 2);
+      crumbsCtx.fill();
+
+      crumbsCtx.fillStyle = Math.random() > 0.35 ? 'rgba(255, 246, 222, 0.82)' : 'rgba(218, 184, 126, 0.78)';
+      crumbsCtx.beginPath();
+      crumbsCtx.arc(cx - 0.3, cy - 0.3, cr * 0.82, 0, Math.PI * 2);
+      crumbsCtx.fill();
+    }
+    crumbsCtx.restore();
+
+    rebuildCarvedSandSurface();
 
     // Record stroke in accuracy masks (full groove + centerline trail)
     strokeCtx.save();
@@ -1522,14 +2003,78 @@ function initSandTrayCanvas() {
     };
   }
 
+  function advanceSandGuide(pt) {
+    if (!sandStrokesPx.length || sandMode !== 'trace' || sandActiveStrokeIdx >= sandStrokesPx.length) return;
+    const curSt = sandStrokesPx[sandActiveStrokeIdx];
+    const hitRadius = 28;
+    const minSearch = Math.max(0, sandHighestIdx - 6);
+    const maxSearch = Math.min(curSt.length - 1, sandHighestIdx + 7);
+    let bestDist = Infinity;
+    let bestIdx = sandHighestIdx;
+    for (let i = minSearch; i <= maxSearch; i++) {
+      const d = Math.hypot(pt.x - curSt[i][0], pt.y - curSt[i][1]);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    if (bestDist <= hitRadius) {
+      if (bestIdx > sandHighestIdx) sandHighestIdx = bestIdx;
+      if (sandHighestIdx >= curSt.length - 3) {
+        if (sandActiveStrokeIdx < sandStrokesPx.length - 1) {
+          sandActiveStrokeIdx++;
+          sandHighestIdx = 0;
+          drawing = false;
+          lastPt = null;
+          stopSandScratch();
+        } else {
+          sandMode = 'complete';
+          if (!rewardedThisTrace) onCheckClick(true);
+        }
+      }
+    } else {
+      sandOffTrackTimer = 30;
+    }
+  }
+
   function onPointerDown(e) {
     if (sweepProgress >= 0) return;
+    const pt = getPos(e);
+
+    // Clicking/tapping a victory crab makes it panic, jump with "❗", and sprint off the sand board!
+    if (sandMode === 'complete' && sandVictoryCrabs.length > 0) {
+      let hitCrab = null;
+      for (const crab of sandVictoryCrabs) {
+        if (!crab.escaped && !crab.panicked && Math.hypot(pt.x - crab.x, pt.y - crab.y) <= crab.size * 0.62) {
+          hitCrab = crab;
+          break;
+        }
+      }
+      if (hitCrab) {
+        hitCrab.panicked = true;
+        hitCrab.eating = false;
+        hitCrab.panicFreezeFrames = 16; // startled jump first!
+        hitCrab.panicJump = 0;
+        // Then sprint off-screen in a random direction!
+        const fleeAngle = Math.random() * Math.PI * 2;
+        const fleeDist = Math.max(W, H) * 1.35;
+        hitCrab.fx = hitCrab.x + Math.cos(fleeAngle) * fleeDist;
+        hitCrab.fy = hitCrab.y + Math.sin(fleeAngle) * fleeDist;
+        if (state.sandSoundOn) playCrabPanicSqueak();
+        ensureAnimLoop();
+        return;
+      }
+    }
+
+    if (sandMode === 'demo') sandMode = 'trace';
     drawing = true;
     hasTraced = true;
     canvas.setPointerCapture(e.pointerId);
-    const pt = getPos(e);
     lastPt = pt;
+    activeSandUserStroke = [pt, { x: pt.x + 0.5, y: pt.y + 0.5 }];
+    sandUserStrokes.push(activeSandUserStroke);
     carveSandSegment(pt.x, pt.y, pt.x + 0.5, pt.y + 0.5, 2);
+    advanceSandGuide(pt);
     if (state.sandSoundOn) {
       startSandScratch();
       updateSandScratch(5);
@@ -1545,7 +2090,19 @@ function initSandTrayCanvas() {
     const dist = Math.hypot(dx, dy);
     if (dist < 1.5) return;
 
-    carveSandSegment(lastPt.x, lastPt.y, pt.x, pt.y, dist);
+    if (activeSandUserStroke) activeSandUserStroke.push(pt);
+    const prevPt = lastPt;
+    carveSandSegment(prevPt.x, prevPt.y, pt.x, pt.y, dist);
+    // Interpolate along fast pointer moves so smooth tracing works without allowing checkpoint skips
+    const guideSteps = Math.max(1, Math.ceil(dist / 7));
+    for (let s = 1; s <= guideSteps; s++) {
+      const t = s / guideSteps;
+      advanceSandGuide({
+        x: prevPt.x + (pt.x - prevPt.x) * t,
+        y: prevPt.y + (pt.y - prevPt.y) * t
+      });
+      if (!drawing || sandMode !== 'trace') break;
+    }
     lastPt = pt;
     if (state.sandSoundOn) {
       updateSandScratch(dist);
@@ -1565,8 +2122,10 @@ function initSandTrayCanvas() {
   canvas.addEventListener('pointerup', onPointerEnd);
   canvas.addEventListener('pointercancel', onPointerEnd);
 
+  const retryBtn = document.getElementById('btn-sand-retry');
   const smoothBtn = document.getElementById('btn-sand-smooth');
   const checkBtn = document.getElementById('btn-sand-check');
+  const replaySandBtn = document.getElementById('btn-sand-replay');
   const feedbackEl = document.getElementById('sand-feedback');
 
   function showFeedback(kind, html) {
@@ -1575,16 +2134,38 @@ function initSandTrayCanvas() {
     feedbackEl.innerHTML = html;
   }
 
-  const onSmoothClick = () => {
+  const onRetryClick = () => {
     stopSandScratch();
-    sweepProgress = 0;
+    sweepProgress = -1;
+    resetSurfaceImmediate();
+    sandMode = 'trace';
     if (state.sandSoundOn) playSandSmoothSound();
     if (feedbackEl) feedbackEl.classList.add('hidden');
     ensureAnimLoop();
   };
 
-  const onCheckClick = () => {
-    if (!hasTraced) {
+  const onReplaySandClick = () => {
+    if (!sandStrokesPx.length) return;
+    stopSandScratch();
+    resetSurfaceImmediate();
+    sandMode = 'demo';
+    sandDemoProgress = 0;
+    sandDemoPauseFrames = 0;
+    if (feedbackEl) feedbackEl.classList.add('hidden');
+    ensureAnimLoop();
+  };
+
+  const onSmoothClick = () => {
+    stopSandScratch();
+    sweepProgress = 0;
+    sandMode = 'trace';
+    if (state.sandSoundOn) playSandSmoothSound();
+    if (feedbackEl) feedbackEl.classList.add('hidden');
+    ensureAnimLoop();
+  };
+
+  const onCheckClick = (fromGuidedComplete = false) => {
+    if (!hasTraced && !fromGuidedComplete) {
       showFeedback('err', '<strong>Trace the letter first!</strong> Use your finger or mouse to draw in the sand.');
       return;
     }
@@ -1664,24 +2245,40 @@ function initSandTrayCanvas() {
     const covPct = Math.round(coverage * 100);
     const accPct = Math.round(centerPrecision * 100);
 
-    // Balanced kid-friendly trail rules: stays on the letter trail (center >= 68%, groove >= 60%)
-    // and traces the full shape (>= 62% coverage with no major section skipped)
+    // When guided stroke paths exist, require full sequential completion from ① to the end
+    if (sandStrokesPx.length > 0 && !fromGuidedComplete && sandMode !== 'complete') {
+      showFeedback(
+        'err',
+        `<strong>Keep going!</strong> Follow the glowing orange dot from <strong>①</strong> all the way to the end without skipping any checkpoints.`
+      );
+      return;
+    }
+
+    // Balanced kid-friendly trail rules (or instant pass when guided path completed)
     const passed =
-      centerPixels >= 70 &&
-      centerPrecision >= 0.68 &&
-      groovePrecision >= 0.6 &&
-      coverage >= 0.62 &&
-      !missedSection;
+      fromGuidedComplete === true ||
+      sandMode === 'complete' ||
+      (sandStrokesPx.length === 0 &&
+        centerPixels >= 70 &&
+        centerPrecision >= 0.68 &&
+        groovePrecision >= 0.6 &&
+        coverage >= 0.62 &&
+        !missedSection);
 
     if (passed) {
       rewardedThisTrace = true;
+      sandMode = 'complete';
+      spawnVictoryCrabs();
       const isNewLetter = !state.sandTracedLetters.includes(item.letter);
       if (isNewLetter) {
         state.sandTracedLetters.push(item.letter);
       }
       awardXp(10, 10);
-      if (state.sandSoundOn) playSandSuccessChime();
-      showToast(`🪙 Niyamai! +10 Gold Coins for tracing ${item.letter}!`);
+      if (state.sandSoundOn) {
+        playSandSuccessChime();
+        playBadgeUnlockCheer();
+      }
+      showToast(`🦀 Niyamai! +10 Gold Coins for tracing ${item.letter}!`);
 
       // Update live Gold Coins pill, header mastered count & letter checkmarks
       const shellPill = document.querySelector('.sand-shells-pill span:last-child');
@@ -1744,8 +2341,11 @@ function initSandTrayCanvas() {
     }
   };
 
+  const onCheckButtonClick = () => onCheckClick(false);
+  if (retryBtn) retryBtn.addEventListener('click', onRetryClick);
   if (smoothBtn) smoothBtn.addEventListener('click', onSmoothClick);
-  if (checkBtn) checkBtn.addEventListener('click', onCheckClick);
+  if (checkBtn) checkBtn.addEventListener('click', onCheckButtonClick);
+  if (replaySandBtn) replaySandBtn.addEventListener('click', onReplaySandClick);
 
   // Re-build masks once webfont is guaranteed ready
   if (document.fonts && document.fonts.ready) {
@@ -1763,8 +2363,10 @@ function initSandTrayCanvas() {
     canvas.removeEventListener('pointermove', onPointerMove);
     canvas.removeEventListener('pointerup', onPointerEnd);
     canvas.removeEventListener('pointercancel', onPointerEnd);
+    if (retryBtn) retryBtn.removeEventListener('click', onRetryClick);
     if (smoothBtn) smoothBtn.removeEventListener('click', onSmoothClick);
-    if (checkBtn) checkBtn.removeEventListener('click', onCheckClick);
+    if (checkBtn) checkBtn.removeEventListener('click', onCheckButtonClick);
+    if (replaySandBtn) replaySandBtn.removeEventListener('click', onReplaySandClick);
   };
 }
 
@@ -2901,6 +3503,10 @@ function renderKidsGamesView() {
     { id: 'color-trace', label: '🎨 Rainbow Trace' }
   ];
 
+  if (state.kidsGameMode === 'trace-ruled-paper') {
+    state.kidsGameMode = 'river-catch';
+  }
+
   let stageHtml = '';
 
   if (state.kidsGameMode === 'river-catch') {
@@ -3253,6 +3859,10 @@ function renderExplorerGamesView() {
           { id: 'district-puzzle', label: '🧩 Sri Lanka District Jigsaw' }
         ];
 
+  if (state.explorerGameMode === 'trace-ruled-paper') {
+    state.explorerGameMode = activeTier === '17+' ? 'district-puzzle' : 'island-expedition';
+  }
+
   const expSessionObj = {
     discIndex: session.expDiscIndex,
     tileBankForId: session.expTileBankForId,
@@ -3504,6 +4114,38 @@ function renderAbroadOlderHome(ageId) {
       </div>
 
       ${dashboardHtml}
+    </section>
+
+    <section>
+      <div class="welipilla-promo-card">
+        <div class="welipilla-promo-copy">
+          <div class="welipilla-promo-badges">
+            <span class="welipilla-reward-pill">📘 5-Line Ruled Paper • +15 ${KAHAVANU_ICON_HTML} per Letter</span>
+          </div>
+          <h3>
+            Sinhala Script Lab &amp; 5-Line Ruled Paper Writing
+          </h3>
+          <p>
+            Master technically correct Sinhala calligraphy on the official 5-line exercise book (all 60 letters of <em>සිංහල වර්ණමාලාව</em>), combine consonants with <em>Pillam</em> vowel signs, or practice on the traditional sand tray.
+          </p>
+          <div class="welipilla-promo-footer">
+            <span class="welipilla-progress-note">
+              ${(state.ruledTraceMastered || []).length}/${RULED_TRACE_LETTERS.length} ruled letters mastered • ${state.paperTracedWords.length}/${RULED_PAPER_WORDS.length} ink words
+            </span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-warm" data-open-script-lab="trace-letters" type="button">
+                Open 5-Line Ruled Paper ✍️
+              </button>
+              <button class="btn btn-outline" data-open-script-lab="combiner" type="button">
+                Consonant + Pillam Builder 🔤
+              </button>
+              <button class="btn btn-primary" data-open-script-lab="sand-tray" type="button">
+                Full Script Lab &amp; Sand Tray
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section>
@@ -4001,28 +4643,181 @@ function getCombinedGlyph() {
   return { consonant, pillam, glyph, sound };
 }
 
+function renderFullAlphabetView() {
+  const vowels = RULED_TRACE_LETTERS.filter((l) => l.group === 'vowel');
+  const consonants = RULED_TRACE_LETTERS.filter((l) => l.group === 'consonant');
+
+  const comboExamples = [
+    { base: 'ක', sign: '◌', result: 'ක', sound: 'ka', note: 'Inherent "a"' },
+    { base: 'ක', sign: 'ා', result: 'කා', sound: 'kā', note: 'Long "ā" (ඇලපිල්ල)' },
+    { base: 'ක', sign: 'ි', result: 'කි', sound: 'ki', note: '"i" above (ඉස්පිල්ල)' },
+    { base: 'ක', sign: 'ු', result: 'කු', sound: 'ku', note: '"u" below (පාපිල්ල)' },
+    { base: 'ක', sign: 'ෙ', result: 'කෙ', sound: 'ke', note: '"e" before (කොම්බුව)' },
+    { base: 'ක', sign: '්', result: 'ක්', sound: 'k', note: 'Pure "k" (හල් කිරීම)' }
+  ];
+
+  return `
+    <div class="alphabet-full-wrap">
+      <div class="panel-card">
+        <div class="alphabet-full-head">
+          <div>
+            <h3 style="margin:0 0 4px">Full Sinhala Alphabet (<span class="sinhala-text">සිංහල වර්ණමාලාව</span>)</h3>
+            <p style="margin:0;font-size:13.5px;color:var(--ink-muted)">
+              All <strong>${RULED_TRACE_LETTERS.length}</strong> letters in official book order — <strong>${vowels.length} Vowels</strong> and <strong>${consonants.length} Consonants &amp; Modifiers</strong>. Tap any letter to hear its sound!
+            </p>
+          </div>
+        </div>
+
+        <div class="alphabet-section-title">
+          <span>Vowels (<span class="sinhala-text">ස්වර</span>)</span>
+          <span class="alphabet-count-pill">${vowels.length}</span>
+        </div>
+        <div class="alphabet-full-grid">
+          ${vowels
+            .map(
+              (item) => `
+            <button
+              class="alphabet-tile alphabet-tile-vowel"
+              data-speak-glyph="${item.letter}"
+              data-speak-phonetic="${escapeHtml(item.phonetic)}"
+              title="${escapeHtml(item.name)} — ${escapeHtml(item.example)}"
+              type="button"
+            >
+              <span class="alphabet-tile-si sinhala-text">${item.letter}</span>
+              <span class="alphabet-tile-ph">${escapeHtml(item.phonetic)}</span>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+
+        <div class="alphabet-section-title" style="margin-top:20px">
+          <span>Consonants &amp; Modifiers (<span class="sinhala-text">ව්‍යඤ්ජන</span>)</span>
+          <span class="alphabet-count-pill">${consonants.length}</span>
+        </div>
+        <div class="alphabet-full-grid">
+          ${consonants
+            .map(
+              (item) => `
+            <button
+              class="alphabet-tile"
+              data-speak-glyph="${item.letter}"
+              data-speak-phonetic="${escapeHtml(item.phonetic)}"
+              title="${escapeHtml(item.name)} — ${escapeHtml(item.example)}"
+              type="button"
+            >
+              <span class="alphabet-tile-si sinhala-text">${item.letter}</span>
+              <span class="alphabet-tile-ph">${escapeHtml(item.phonetic)}</span>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="panel-card alphabet-explain-card">
+        <h3 style="margin:0 0 6px">✨ How Sinhala Makes Sounds (vs. English)</h3>
+        <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);line-height:1.6">
+          Instead of writing separate vowel letters next to consonants like English, Sinhala builds each syllable as a single unit by attaching small vowel marks called <strong>Pillam (<span class="sinhala-text">පිල්ලම්</span>)</strong> directly onto a consonant.
+        </p>
+
+        <div class="alphabet-compare-grid">
+          <div class="alphabet-compare-card alphabet-compare-en">
+            <div class="alphabet-compare-badge">🇬🇧 English (Alphabet)</div>
+            <p>Consonants and vowels are written as <strong>separate letters side-by-side</strong>.</p>
+            <div class="alphabet-compare-demo">
+              <span><strong>k</strong> + <strong>a</strong> = <em>ka</em></span>
+              <span><strong>k</strong> + <strong>i</strong> = <em>ki</em></span>
+              <span><strong>k</strong> + <strong>u</strong> = <em>ku</em></span>
+            </div>
+          </div>
+
+          <div class="alphabet-compare-card alphabet-compare-si">
+            <div class="alphabet-compare-badge">🇱🇰 Sinhala (Consonant + Pillam)</div>
+            <p>Every consonant already has a built-in <strong>"a"</strong> sound (<span class="sinhala-text">ක</span> = <em>ka</em>). To change the vowel, attach a <strong>Pillama</strong> above, below, beside, or around it — or add <span class="sinhala-text">්</span> to drop the <em>"a"</em>.</p>
+            <div class="alphabet-compare-demo">
+              <span><strong class="sinhala-text">ක</strong> = <em>ka</em></span>
+              <span><strong class="sinhala-text">ක + ි</strong> = <strong class="sinhala-text">කි</strong> (<em>ki</em>)</span>
+              <span><strong class="sinhala-text">ක + ු</strong> = <strong class="sinhala-text">කු</strong> (<em>ku</em>)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="alphabet-eq-label">Tap any example below to hear how <span class="sinhala-text">ක</span> (<em>ka</em>) transforms:</div>
+        <div class="alphabet-eq-row">
+          ${comboExamples
+            .map(
+              (ex) => `
+            <button
+              class="alphabet-eq-pill"
+              data-speak-glyph="${ex.result}"
+              data-speak-phonetic="${escapeHtml(ex.sound)}"
+              type="button"
+            >
+              <span class="alphabet-eq-formula sinhala-text">${ex.base} + ${ex.sign} → <strong>${ex.result}</strong></span>
+              <span class="alphabet-eq-sound">"${escapeHtml(ex.sound)}"</span>
+              <span class="alphabet-eq-note">${escapeHtml(ex.note)}</span>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+
+        <div class="alphabet-cta-bar">
+          <p style="margin:0;font-size:14px;color:var(--ink-muted)">Ready to mix and match any consonant with any vowel sign?</p>
+          <button class="btn btn-primary" data-script-tab="combiner" data-scroll-top="true" type="button">
+            🔤 Go to Consonant + Pillam Builder →
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderScriptLabView() {
   const { consonant, pillam, glyph, sound } = getCombinedGlyph();
+  const activeTier = state.ageGroup === '5-10' ? '5-10' : state.ageGroup === '17+' ? '17+' : '11-16';
+  const curTab = state.scriptTab || 'trace-letters';
 
   return `
     <div class="section-head">
       <div>
         <h2>Sinhala Script Lab (සිංහල හෝඩිය)</h2>
-        <p>Discover how Sri Lanka's curvy rounded script builds syllables using vowel modifiers (Pillam) — then trace them yourself.</p>
+        <p>Explore the full 60-letter alphabet, trace vowels &amp; consonants on 5-line ruled paper, combine consonants with <em>Pillam</em> vowel signs, or practice on the traditional sand tray and ruled word sheets.</p>
       </div>
     </div>
 
     <div class="mode-tabs">
-      <button class="mode-tab ${state.scriptTab === 'combiner' ? 'active' : ''}" data-script-tab="combiner" type="button">
-        🔤 Consonant + Pillam Builder
+      <button class="mode-tab ${curTab === 'full-alphabet' ? 'active' : ''}" data-script-tab="full-alphabet" type="button">
+        📜 Full Sinhala Alphabet (සිංහල වර්ණමාලාව)
       </button>
-      <button class="mode-tab ${state.scriptTab === 'vowels' ? 'active' : ''}" data-script-tab="vowels" type="button">
-        ⭕ Standalone Vowels (ස්වර)
+      <button class="mode-tab ${curTab === 'trace-letters' ? 'active' : ''}" data-script-tab="trace-letters" type="button">
+        1. ✍️ Trace Vowels &amp; Consonants
+      </button>
+      <button class="mode-tab ${curTab === 'combiner' ? 'active' : ''}" data-script-tab="combiner" type="button">
+        2. 🔤 Consonant + Pillam Builder
+      </button>
+      <button class="mode-tab ${curTab === 'sand-tray' ? 'active' : ''}" data-script-tab="sand-tray" type="button">
+        3. 🏖️ Sand Tray (වැලිපිල්ල)
+      </button>
+      <button class="mode-tab ${curTab === 'ruled-words' ? 'active' : ''}" data-script-tab="ruled-words" type="button">
+        4. ✒️ Ruled Paper Words
+      </button>
+      <button class="mode-tab ${curTab === 'vowels' ? 'active' : ''}" data-script-tab="vowels" type="button">
+        ⭕ Vowel Reference
       </button>
     </div>
 
     ${
-      state.scriptTab === 'combiner'
+      curTab === 'full-alphabet'
+        ? renderFullAlphabetView()
+        : curTab === 'trace-letters'
+        ? renderRuledTraceGameShell(state, activeTier)
+        : curTab === 'sand-tray'
+        ? renderSandTrayView()
+        : curTab === 'ruled-words'
+        ? renderRuledPaperView()
+        : curTab === 'combiner'
         ? `
       <div class="script-lab-grid">
         <div class="panel-card">
@@ -4731,7 +5526,38 @@ function render() {
     main.innerHTML = renderVideosLibraryView();
   } else if (state.view === 'script') {
     main.innerHTML = renderScriptLabView();
-    initDrawingCanvas('#0f5132');
+    const curScriptTab = state.scriptTab || 'trace-letters';
+    if (curScriptTab === 'trace-letters') {
+      const tier = state.ageGroup === '5-10' ? '5-10' : state.ageGroup === '17+' ? '17+' : '11-16';
+      sandTrayCleanup = initRuledTraceGame({
+        state,
+        onLetterMastered: (letterObj, accuracy) => {
+          if (!Array.isArray(state.ruledTraceMastered)) state.ruledTraceMastered = [];
+          const isNew = !state.ruledTraceMastered.includes(letterObj.id);
+          if (isNew) {
+            state.ruledTraceMastered.push(letterObj.id);
+            awardXp(15, 15, tier);
+            showToast(`🪙 +15 Gold Coins for mastering ${letterObj.letter} (${accuracy}%)!`);
+            const doneCountEl = document.querySelector('.rtrace-stat-pill strong');
+            if (doneCountEl) doneCountEl.textContent = `${state.ruledTraceMastered.length}/${RULED_TRACE_LETTERS.length}`;
+          } else {
+            saveState();
+          }
+          return isNew;
+        },
+        onSelectIndex: (nextIdx) => {
+          state.ruledTraceIndex = nextIdx;
+          saveState();
+          render();
+        }
+      });
+    } else if (curScriptTab === 'sand-tray') {
+      initSandTrayCanvas();
+    } else if (curScriptTab === 'ruled-words') {
+      initRuledPaperCanvas();
+    } else if (curScriptTab === 'combiner') {
+      initDrawingCanvas('#0f5132');
+    }
   } else if (state.view === 'phrasebook') {
     main.innerHTML = renderPhrasebookView();
     const input = document.getElementById('phrase-search-input');
@@ -4820,9 +5646,22 @@ function bindGlobalEvents() {
       return;
     }
 
-    // Kids sand tray (වැලිපිල්ල) navigation & controls
+    // Open Script Lab directly on a specific tab (trace-letters | combiner | sand-tray | ruled-words | vowels)
+    const openScriptLabBtn = e.target.closest('[data-open-script-lab]');
+    if (openScriptLabBtn) {
+      state.view = 'script';
+      state.scriptTab = openScriptLabBtn.dataset.openScriptLab || 'trace-letters';
+      saveState();
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+
+    // Kids sand tray (වැලිපිල්ල) navigation & controls — opens inside unified Script Lab
     if (e.target.closest('[data-open-sand-tray]')) {
-      state.view = 'sand-tray';
+      state.view = 'script';
+      state.scriptTab = 'sand-tray';
+      saveState();
       render();
       window.scrollTo(0, 0);
       return;
@@ -4854,9 +5693,11 @@ function bindGlobalEvents() {
       return;
     }
 
-    // Ruled Paper (රූල් කොළය) navigation & ink pen controls
+    // Ruled Paper Words (රූල් කොළය) navigation — opens inside unified Script Lab
     if (e.target.closest('[data-open-ruled-paper]')) {
-      state.view = 'ruled-paper';
+      state.view = 'script';
+      state.scriptTab = 'ruled-words';
+      saveState();
       render();
       window.scrollTo(0, 0);
       return;
@@ -5257,6 +6098,15 @@ function bindGlobalEvents() {
       return;
     }
 
+    // Trace on Ruled Paper letter picker
+    const rtraceBtn = e.target.closest('[data-rtrace-idx]');
+    if (rtraceBtn) {
+      state.ruledTraceIndex = Number(rtraceBtn.dataset.rtraceIdx) || 0;
+      saveState();
+      render();
+      return;
+    }
+
     // Kids games
     const kidMode = e.target.closest('[data-kid-game-mode]');
     if (kidMode) {
@@ -5546,6 +6396,9 @@ function bindGlobalEvents() {
     if (scriptTabBtn) {
       state.scriptTab = scriptTabBtn.dataset.scriptTab;
       render();
+      if (scriptTabBtn.dataset.scrollTop === 'true') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       return;
     }
 
