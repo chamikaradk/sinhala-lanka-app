@@ -7,7 +7,7 @@ import {
   CONSONANTS,
   PILLAM,
   CULTURE_GUIDES
-} from './data.js?v=21';
+} from './data.js?v=22';
 import {
   AGE_GROUPS,
   KAHAVANU_ICON_HTML,
@@ -3537,26 +3537,152 @@ function renderGamesAgeBanner(activeTier) {
   `;
 }
 
+function renderWordExpressView() {
+  return `
+    <div class="district-puzzle-shell">
+      <div class="district-puzzle-topbar">
+        <div class="district-puzzle-meta">
+          <span class="district-puzzle-badge">🚂 <span class="sinhala-text">අකුරු කෝච්චිය</span> • Word Express Train</span>
+          <span class="district-puzzle-reward">
+            +10 ${KAHAVANU_ICON_HTML} Gold Coins per delivery • +25 ${KAHAVANU_ICON_HTML} station bonus (Ages 5–10 • Little Cubs)
+          </span>
+        </div>
+        <a
+          class="ghost-btn-sm"
+          href="Kids%20game%20objects/word-express/index.html"
+          target="_blank"
+          rel="noopener"
+          title="Open Sinhala Word Express Train in a full browser tab"
+        >
+          ↗ Fullscreen
+        </a>
+      </div>
+      <iframe
+        id="word-express-iframe"
+        class="district-puzzle-iframe"
+        src="Kids%20game%20objects/word-express/index.html?v=1"
+        title="අකුරු කෝච්චිය — Sinhala Word Express Train"
+        loading="eager"
+      ></iframe>
+    </div>
+  `;
+}
+
+function initWordExpressBridge() {
+  const iframe = document.getElementById('word-express-iframe');
+  if (!iframe) return () => {};
+
+  let boundDoc = null;
+  let resizeObs = null;
+
+  const syncHeight = () => {
+    try {
+      const doc = iframe.contentDocument;
+      if (!doc || !doc.body) return;
+      const appEl = doc.getElementById('we-app');
+      const isCompact = window.innerWidth <= 760;
+      const minH = isCompact ? 760 : 880;
+      const maxH = isCompact ? 1680 : 1380;
+      const measured = (appEl ? appEl.scrollHeight : doc.body.scrollHeight) + 20;
+      const targetH = Math.max(minH, Math.min(maxH, measured));
+      iframe.style.height = `${targetH}px`;
+    } catch {
+      // Ignore cross-origin edge cases
+    }
+  };
+
+  const onDelivery = (e) => {
+    const detail = e?.detail || {};
+    const coins = Number(detail.tickets) > 0 ? Number(detail.tickets) : 10;
+    awardXp(coins, coins, '5-10');
+    const wordLabel = detail.word ? ` (${detail.word})` : '';
+    showToast(`🚂 Cargo delivered${wordLabel}! +${coins} Gold Coins!`);
+  };
+
+  const onStationComplete = (e) => {
+    const detail = e?.detail || {};
+    const stationName = detail.station ? ` ${detail.station}` : '';
+    awardXp(25, 25, '5-10');
+    showToast(`🏆${stationName} Station complete! +25 Gold Coins bonus!`);
+  };
+
+  const onLoad = () => {
+    try {
+      const win = iframe.contentWindow;
+      const doc = iframe.contentDocument;
+      if (!doc) return;
+
+      // Connect Ayubowan's Sinhala audio engine to the Word Express "Hear word" button
+      if (win) {
+        win.AYUBOWAN_SINHALA_SPEAK = async (text) => {
+          if (!text) return;
+          handleListenText({ sinhala: String(text) });
+        };
+      }
+
+      if (boundDoc && boundDoc !== doc) {
+        boundDoc.removeEventListener('ayubowan:word-express-delivery', onDelivery);
+        boundDoc.removeEventListener('ayubowan:word-express-station-complete', onStationComplete);
+      }
+      boundDoc = doc;
+      doc.addEventListener('ayubowan:word-express-delivery', onDelivery);
+      doc.addEventListener('ayubowan:word-express-station-complete', onStationComplete);
+
+      if (resizeObs) resizeObs.disconnect();
+      const appEl = doc.getElementById('we-app');
+      if (appEl && typeof ResizeObserver !== 'undefined') {
+        resizeObs = new ResizeObserver(() => syncHeight());
+        resizeObs.observe(appEl);
+      }
+      setTimeout(syncHeight, 120);
+      setTimeout(syncHeight, 500);
+    } catch {
+      // Ignore if iframe is blocked
+    }
+  };
+
+  iframe.addEventListener('load', onLoad);
+  window.addEventListener('resize', syncHeight);
+
+  if (iframe.contentDocument && iframe.contentDocument.readyState === 'complete') {
+    onLoad();
+  }
+
+  return () => {
+    iframe.removeEventListener('load', onLoad);
+    window.removeEventListener('resize', syncHeight);
+    if (resizeObs) {
+      resizeObs.disconnect();
+      resizeObs = null;
+    }
+    if (boundDoc) {
+      boundDoc.removeEventListener('ayubowan:word-express-delivery', onDelivery);
+      boundDoc.removeEventListener('ayubowan:word-express-station-complete', onStationComplete);
+      boundDoc = null;
+    }
+  };
+}
+
 function renderKidsGamesView() {
   const tabs = [
+    { id: 'word-express', label: '🚂 Word Express Train' },
     { id: 'river-catch', label: '🛶 River Raft Word Catch' },
-    { id: 'sentence-builder', label: '🧱 Sentence Builder (SOV)' },
     { id: 'picture-match', label: '🎯 Picture Match' },
     { id: 'word-spell', label: '🧩 Spell the Word' },
     { id: 'color-trace', label: '🎨 Rainbow Trace' }
   ];
 
-  if (state.kidsGameMode === 'trace-ruled-paper') {
-    state.kidsGameMode = 'river-catch';
+  if (state.kidsGameMode === 'trace-ruled-paper' || state.kidsGameMode === 'sentence-builder') {
+    state.kidsGameMode = 'word-express';
   }
 
   let stageHtml = '';
 
-  if (state.kidsGameMode === 'river-catch') {
+  if (state.kidsGameMode === 'word-express') {
+    stageHtml = renderWordExpressView();
+  } else if (state.kidsGameMode === 'river-catch') {
     const wordObj = KIDS_RIVER_WORDS[state.riverWordIndex % KIDS_RIVER_WORDS.length];
     stageHtml = renderRiverRaftShell(wordObj, 0, 0, 0);
-  } else if (state.kidsGameMode === 'sentence-builder') {
-    stageHtml = renderSovSentenceBuilderView(state, session.sov, '5-10');
   } else if (state.kidsGameMode === 'picture-match') {
     const all = getAllKidsCards();
     const target = all[session.kidMatchIndex % all.length];
@@ -3891,18 +4017,16 @@ function renderExplorerGamesView() {
     activeTier === '17+'
       ? [
           { id: 'district-puzzle', label: '🧩 Sri Lanka District Jigsaw' },
-          { id: 'sentence-builder', label: '🧱 Sentence Builder (SOV)' },
           { id: 'island-expedition', label: '🗺️ Island Expedition Map' },
           { id: 'ceylon-train', label: '🚂 Ceylon Express Word Trail' }
         ]
       : [
           { id: 'island-expedition', label: '🗺️ Island Expedition Map' },
-          { id: 'sentence-builder', label: '🧱 Sentence Builder (SOV)' },
           { id: 'ceylon-train', label: '🚂 Ceylon Express Word Trail' },
           { id: 'district-puzzle', label: '🧩 Sri Lanka District Jigsaw' }
         ];
 
-  if (state.explorerGameMode === 'trace-ruled-paper') {
+  if (state.explorerGameMode === 'trace-ruled-paper' || state.explorerGameMode === 'sentence-builder') {
     state.explorerGameMode = activeTier === '17+' ? 'district-puzzle' : 'island-expedition';
   }
 
@@ -3922,9 +4046,7 @@ function renderExplorerGamesView() {
   };
 
   const stageHtml =
-    state.explorerGameMode === 'sentence-builder'
-      ? renderSovSentenceBuilderView(state, session.sov, activeTier)
-      : state.explorerGameMode === 'district-puzzle'
+    state.explorerGameMode === 'district-puzzle'
       ? renderDistrictPuzzleView(activeTier)
       : state.explorerGameMode === 'ceylon-train'
       ? renderCeylonTrainView(state, trainSessionObj)
@@ -4673,16 +4795,41 @@ function renderVisitorPracticeView() {
 
 // ==================== SHARED SCRIPT LAB, PHRASEBOOK, CULTURE ====================
 
+let _allCombinerConsonants = null;
+function getAllCombinerConsonants() {
+  if (!_allCombinerConsonants) {
+    const richMap = new Map(CONSONANTS.map((c) => [c.char, c]));
+    _allCombinerConsonants = RULED_TRACE_LETTERS.filter(
+      (l) => l.group === 'consonant' && l.letter.length === 1
+    ).map((l) => {
+      const rich = richMap.get(l.letter);
+      const sound = rich ? rich.sound : l.phonetic;
+      const base = rich ? rich.base : l.phonetic.replace(/a$/, '');
+      return {
+        char: l.letter,
+        base,
+        sound,
+        mnemonic: rich ? rich.mnemonic : `${l.name} — ${l.tip}`,
+        example: rich ? rich.example : l.example
+      };
+    });
+  }
+  return _allCombinerConsonants;
+}
+
+function getPillamSyllableSound(consonant, pillam) {
+  if (pillam.id === 'inherent') return consonant.sound;
+  if (pillam.id === 'ng') return consonant.base + 'ang';
+  if (pillam.id === 'hal') return consonant.base;
+  return consonant.base + pillam.vowel;
+}
+
 function getCombinedGlyph() {
-  const consonant = CONSONANTS.find((c) => c.char === state.selectedConsonant) || CONSONANTS[0];
+  const allConsonants = getAllCombinerConsonants();
+  const consonant = allConsonants.find((c) => c.char === state.selectedConsonant) || allConsonants[0];
   const pillam = PILLAM.find((p) => p.id === state.selectedPillamId) || PILLAM[0];
   const glyph = consonant.char + pillam.sign;
-  const sound =
-    pillam.id === 'inherent'
-      ? consonant.sound
-      : pillam.id === 'ng'
-      ? consonant.base + 'ang'
-      : consonant.base + pillam.vowel;
+  const sound = getPillamSyllableSound(consonant, pillam);
   return { consonant, pillam, glyph, sound };
 }
 
@@ -4846,6 +4993,9 @@ function renderScriptLabView() {
       <button class="mode-tab ${curTab === 'ruled-words' ? 'active' : ''}" data-script-tab="ruled-words" type="button">
         4. ✒️ Ruled Paper Words
       </button>
+      <button class="mode-tab ${curTab === 'sentence-builder' ? 'active' : ''}" data-script-tab="sentence-builder" type="button">
+        5. 🧱 Sentence Builder (SOV)
+      </button>
       <button class="mode-tab ${curTab === 'vowels' ? 'active' : ''}" data-script-tab="vowels" type="button">
         ⭕ Vowel Reference
       </button>
@@ -4860,31 +5010,35 @@ function renderScriptLabView() {
         ? renderSandTrayView()
         : curTab === 'ruled-words'
         ? renderRuledPaperView()
+        : curTab === 'sentence-builder'
+        ? renderSovSentenceBuilderView(state, session.sov, activeTier)
         : curTab === 'combiner'
         ? `
       <div class="script-lab-grid">
         <div class="panel-card">
-          <h3 style="margin:0 0 4px">1. Pick a Consonant</h3>
-          <p style="margin:0;font-size:13px;color:var(--ink-muted)">Every consonant carries an inherent "a" sound.</p>
+          <h3 style="margin:0 0 4px">1. Pick a Consonant (${getAllCombinerConsonants().length} from Full Alphabet)</h3>
+          <p style="margin:0;font-size:13px;color:var(--ink-muted)">Every consonant carries an inherent "a" sound. Pick any letter to update the vowel signs below!</p>
           <div class="char-grid">
-            ${CONSONANTS.map(
-              (c) => `
+            ${getAllCombinerConsonants()
+              .map(
+                (c) => `
               <button class="char-btn ${c.char === consonant.char ? 'active' : ''}" data-pick-consonant="${c.char}" type="button">
                 <span class="c-si">${c.char}</span>
-                <span class="c-ph">${c.sound}</span>
+                <span class="c-ph">${escapeHtml(c.sound)}</span>
               </button>
             `
-            ).join('')}
+              )
+              .join('')}
           </div>
 
-          <h3 style="margin:22px 0 4px">2. Attach a Vowel Sign (පිල්ලම)</h3>
-          <p style="margin:0;font-size:13px;color:var(--ink-muted)">Watch how the stroke attaches above, below, right, or around the letter.</p>
+          <h3 style="margin:22px 0 4px">2. Attach a Vowel Sign (පිල්ලම) to <span class="sinhala-text" style="color:var(--emerald)">${consonant.char}</span></h3>
+          <p style="margin:0;font-size:13px;color:var(--ink-muted)">Watch how each vowel sign attaches above, below, right, or around <strong>${consonant.char}</strong>.</p>
           <div class="pillam-grid">
             ${PILLAM.map(
               (p) => `
               <button class="char-btn ${p.id === pillam.id ? 'active' : ''}" data-pick-pillam="${p.id}" type="button">
-                <span class="c-si" style="font-size:20px">${p.id === 'inherent' ? '◌' : 'ක' + p.sign}</span>
-                <span class="c-ph">${p.vowel}</span>
+                <span class="c-si" style="font-size:20px">${consonant.char + p.sign}</span>
+                <span class="c-ph">${escapeHtml(getPillamSyllableSound(consonant, p))}</span>
               </button>
             `
             ).join('')}
@@ -5534,7 +5688,9 @@ function render() {
     if (state.track === 'diaspora') {
       if (state.ageGroup === '5-10') {
         main.innerHTML = renderKidsGamesView();
-        if (state.kidsGameMode === 'river-catch') {
+        if (state.kidsGameMode === 'word-express') {
+          sandTrayCleanup = initWordExpressBridge();
+        } else if (state.kidsGameMode === 'river-catch') {
           const curRank = getKidsRank(state.kidsCoins).current;
           sandTrayCleanup = initRiverRaftGame({
             state,
@@ -5545,16 +5701,12 @@ function render() {
             },
             onSpeakWord: (w) => handleListenText({ sinhala: w.word, phonetic: w.phonetic })
           });
-        } else if (state.kidsGameMode === 'sentence-builder') {
-          sandTrayCleanup = attachSovDnD();
         } else if (state.kidsGameMode === 'color-trace') {
           initDrawingCanvas(state.traceColor);
         }
       } else {
         main.innerHTML = renderExplorerGamesView();
-        if (state.explorerGameMode === 'sentence-builder') {
-          sandTrayCleanup = attachSovDnD();
-        } else if (state.explorerGameMode === 'district-puzzle') {
+        if (state.explorerGameMode === 'district-puzzle') {
           sandTrayCleanup = initDistrictPuzzleBridge(state.ageGroup === '17+' ? '17+' : '11-16');
         } else if (state.explorerGameMode === 'ceylon-train') {
           const curStop = CEYLON_TRAIN_STOPS[state.trainStopIndex % CEYLON_TRAIN_STOPS.length];
@@ -5598,6 +5750,8 @@ function render() {
       initSandTrayCanvas();
     } else if (curScriptTab === 'ruled-words') {
       initRuledPaperCanvas();
+    } else if (curScriptTab === 'sentence-builder') {
+      sandTrayCleanup = attachSovDnD();
     } else if (curScriptTab === 'combiner') {
       initDrawingCanvas('#0f5132');
     }
@@ -5837,17 +5991,11 @@ function bindGlobalEvents() {
     // Games age-tier switcher (inside Games view)
     const gamesAgeBtn = e.target.closest('[data-games-age]');
     if (gamesAgeBtn) {
-      const wasInSov =
-        (state.ageGroup === '5-10' && state.kidsGameMode === 'sentence-builder') ||
-        (state.ageGroup !== '5-10' && state.explorerGameMode === 'sentence-builder');
       state.ageGroup = gamesAgeBtn.dataset.gamesAge;
       state.track = 'diaspora';
       session.sov.roleHints = null;
       session.sov.bankForId = null;
-      if (wasInSov) {
-        if (state.ageGroup === '5-10') state.kidsGameMode = 'sentence-builder';
-        else state.explorerGameMode = 'sentence-builder';
-      } else if (state.ageGroup === '17+') {
+      if (state.ageGroup === '17+') {
         state.explorerGameMode = 'district-puzzle';
       }
       saveState();

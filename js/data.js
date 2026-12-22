@@ -1021,11 +1021,13 @@ export const PILLAM = [
   { id: 'i', sign: '\u0DD2', label: 'ි', vowel: 'i', name: 'කෙටි ඉස්පිල්ල (Keti Ispilla)', desc: 'Sits on top to add short "i".' },
   { id: 'ii', sign: '\u0DD3', label: 'ී', vowel: 'ī', name: 'දිග ඉස්පිල්ල (Diga Ispilla)', desc: 'Sits on top with a loop to add long "ī".' },
   { id: 'u', sign: '\u0DD4', label: 'ු', vowel: 'u', name: 'කෙටි පාපිල්ල (Keti Pāpilla)', desc: 'Attaches underneath for short "u".' },
+  { id: 'uu', sign: '\u0DD6', label: 'ූ', vowel: 'ū', name: 'දිග පාපිල්ල (Diga Pāpilla)', desc: 'Attaches underneath for long "ū".' },
   { id: 'e', sign: '\u0DD9', label: 'ෙ', vowel: 'e', name: 'කොම්බුව (Kombuwa)', desc: 'Sits to the LEFT of the consonant to make "e"!' },
   { id: 'ee', sign: '\u0DDA', label: 'ේ', vowel: 'ē', name: 'දිග කොම්බුව', desc: 'Kombuwa + top flag makes long "ē".' },
   { id: 'o', sign: '\u0DDC', label: 'ො', vowel: 'o', name: 'කොම්බුව + ඇලපිල්ල', desc: 'Wraps BOTH sides (left + right) to make "o"!' },
   { id: 'oo', sign: '\u0DDD', label: 'ෝ', vowel: 'ō', name: 'දිග ඔ-කාරය', desc: 'Wraps both sides + flag for long "ō".' },
-  { id: 'ng', sign: '\u0D82', label: 'ං', vowel: 'ang', name: 'අනුස්වාරය (Binduwa)', desc: 'Tiny circle on the right adds nasal "-ng" (as in ලංකා!).' }
+  { id: 'ng', sign: '\u0D82', label: 'ං', vowel: 'ang', name: 'අනුස්වාරය (Binduwa)', desc: 'Tiny circle on the right adds nasal "-ng" (as in ලංකා!).' },
+  { id: 'hal', sign: '\u0DCA', label: '්', vowel: '', name: 'හල් කිරීම (Hal-kirīma)', desc: 'Removes the inherent "a" to make a pure consonant sound!' }
 ];
 
 export const CULTURE_GUIDES = [
